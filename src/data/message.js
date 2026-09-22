@@ -7,6 +7,7 @@ export const messageContent = {
     "[carta privada]",
     "[carta privada]",
     "[carta privada]",
+    "[carta privada]",
   ],
   signature: "Con todo mi cariño",
 };
