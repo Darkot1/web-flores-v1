@@ -11,6 +11,7 @@ import "./styles/base.css";
 import "./styles/hero.css";
 import "./styles/calendar.css";
 import "./styles/garden.css";
+import "./styles/photos.css";
 import "./styles/letters.css";
 import "./styles/dialogs.css";
 
@@ -32,6 +33,54 @@ import { createLetterComposer } from "./components/letter-composer.js";
 import { createSettings, askGardenCode } from "./components/settings.js";
 import { showToast } from "./components/toast.js";
 import { mountClosing } from "./components/closing.js";
+import { createPhotoSession, createPhotoViewer } from "./components/photo-session.js";
+import { createLocalStorage } from "./lib/storage-local.js";
+
+/**
+ * Primera vez en el jardín compartido: si la nube está vacía y este
+ * dispositivo tenía recuerdos o cartas guardados en local, los sube.
+ */
+const MOVED_KEY = "jardin:moved-to-shared";
+const moveLocalToShared = async (store, storage) => {
+  try {
+    if (localStorage.getItem(MOVED_KEY)) return 0;
+  } catch {
+    return 0;
+  }
+  const local = createLocalStorage();
+  const [memories, letters, settings] = await Promise.all([local.listMemories(), local.listLetters(), local.getSettings()]);
+  const remoteEmpty = !store.memories().length && store.letters().every((l) => !l.createdAt);
+  if (!remoteEmpty || (!memories.length && !letters.length)) {
+    try {
+      localStorage.setItem(MOVED_KEY, new Date().toISOString());
+    } catch {
+      /* ignorar */
+    }
+    return 0;
+  }
+  for (const memory of memories) {
+    // Fotos guardadas solo en este navegador: se suben también.
+    if (memory.photo?.path?.startsWith("local/") && local.photos) {
+      try {
+        const [full, thumb] = await Promise.all([local.photos.blob(memory.photo.path), local.photos.blob(memory.photo.thumb)]);
+        const [path, thumbPath] = full && thumb ? await storage.photos.upload([full, thumb]) : [];
+        memory.photo = path ? { ...memory.photo, path, thumb: thumbPath } : null;
+      } catch {
+        memory.photo = null;
+      }
+    }
+    await storage.saveMemory(memory);
+  }
+  for (const letter of letters) await storage.saveLetter(letter);
+  if (Object.keys(settings).length) await storage.saveSettings({ ...settings, ...(await storage.getSettings()) });
+  try {
+    localStorage.setItem(MOVED_KEY, new Date().toISOString());
+  } catch {
+    /* ignorar */
+  }
+  await store.load();
+  return memories.length + letters.length;
+};
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -168,8 +217,23 @@ const boot = async () => {
   const openSettings = (opener) => settings.open(opener ?? document.activeElement);
 
   let garden = null;
-  const sheet = createMemorySheet({
+  let sheet = null;
+  const revealFlower = (memory) => {
+    showView("garden");
+    document.getElementById("recuerdos").scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => garden.reveal(memory.id), 500);
+  };
+  const viewer = createPhotoViewer({
     store,
+    onRevealFlower: revealFlower,
+    onEdit: (memory) => {
+      calendar.showDate(memory.date);
+      sheet.open(memory.date, document.activeElement, { editId: memory.id });
+    },
+  });
+  sheet = createMemorySheet({
+    store,
+    onOpenPhoto: (memory, opener) => viewer.open(store.memoriesOn(memory.date), memory.id, opener),
     onClosed: () => garden?.clearPendingPlant(),
     onPlanted: (memory) => {
       showToast("Tu margarita ya está en el jardín.", {
@@ -245,6 +309,7 @@ const boot = async () => {
       });
     },
   });
+  createPhotoSession($("#fotos"), { store, viewer, onRevealFlower: revealFlower });
   letters = createLetters($("#cartas"), { store, onCompose: (button) => composer.open(button) });
 
   // Vista Jardín | Camino
@@ -275,6 +340,9 @@ const boot = async () => {
 
   // En modo compartido, traer lo que plantó el otro.
   if (store.mode === "shared") {
+    moveLocalToShared(store, storage)
+      .then((moved) => moved && showToast("Subí al jardín compartido lo que tenías guardado en este dispositivo."))
+      .catch(() => {});
     const refresh = async () => {
       if (document.visibilityState !== "visible" || document.documentElement.classList.contains("has-modal")) return;
       if (await store.refresh()) showToast("El jardín creció: hay algo nuevo plantado.");

@@ -25,12 +25,14 @@ create table if not exists public.memories (
   author text check (author in ('el', 'ella')),
   is_milestone boolean not null default false,
   spot jsonb, -- sitio elegido a mano en el jardín ({x, y} en fracciones), opcional
+  photo jsonb, -- foto del recuerdo ({path, thumb, w, h}) en el bucket privado "fotos", opcional
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 -- Si ya tenías la tabla creada de una versión anterior:
 alter table public.memories add column if not exists spot jsonb;
+alter table public.memories add column if not exists photo jsonb;
 
 create table if not exists public.letters (
   id text primary key,
@@ -83,17 +85,20 @@ create or replace function public.save_memory(p_code text, p_memory jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 declare gid uuid := public._garden_id(p_code);
 begin
-  insert into public.memories (id, garden_id, date, title, notes, author, is_milestone, spot, created_at)
+  insert into public.memories (id, garden_id, date, title, notes, author, is_milestone, spot, photo, created_at)
   values (
     p_memory->>'id', gid, (p_memory->>'date')::date, p_memory->>'title',
     coalesce(p_memory->>'notes', ''), nullif(p_memory->>'author', ''),
     coalesce((p_memory->>'is_milestone')::boolean, false),
     case when jsonb_typeof(p_memory->'spot') = 'object' then p_memory->'spot' else null end,
+    case when jsonb_typeof(p_memory->'photo') = 'object'
+          and p_memory->'photo'->>'path' like gid::text || '/%' then p_memory->'photo' else null end,
     coalesce((p_memory->>'created_at')::timestamptz, now())
   )
   on conflict (id) do update set
     date = excluded.date, title = excluded.title, notes = excluded.notes,
-    author = excluded.author, is_milestone = excluded.is_milestone, spot = excluded.spot, updated_at = now()
+    author = excluded.author, is_milestone = excluded.is_milestone, spot = excluded.spot,
+    photo = excluded.photo, updated_at = now()
   where public.memories.garden_id = gid;
 end $$;
 
@@ -143,11 +148,22 @@ returns void language sql security definer set search_path = public as $$
 $$;
 
 revoke execute on function public._garden_id(text) from public, anon, authenticated;
+revoke execute on function
+  public.garden_check(text), public.list_memories(text), public.save_memory(text, jsonb),
+  public.delete_memory(text, text), public.list_letters(text), public.save_letter(text, jsonb),
+  public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb)
+from public, authenticated;
 grant execute on function
   public.garden_check(text), public.list_memories(text), public.save_memory(text, jsonb),
   public.delete_memory(text, text), public.list_letters(text), public.save_letter(text, jsonb),
   public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb)
 to anon;
+
+-- Fotos: bucket privado. Nadie lo lee ni escribe con la anon key; la función
+-- Edge "fotos" (supabase/functions/fotos) comprueba el código y firma las URLs.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('fotos', 'fotos', false, 6291456, array['image/jpeg', 'image/webp'])
+on conflict (id) do nothing;
 
 -- Crea vuestro jardín (cambia el código por uno largo y privado):
 -- insert into public.gardens (code_hash)

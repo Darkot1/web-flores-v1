@@ -1,0 +1,452 @@
+/* ───────── Sesión de fotos ───────── */
+.act--photos {
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-7);
+  background:
+    radial-gradient(50% 30% at 15% 10%, rgb(201 182 242 / 0.22), transparent 70%),
+    radial-gradient(40% 30% at 90% 70%, rgb(246 217 198 / 0.35), transparent 70%),
+    var(--bg-letters-top);
+}
+
+.photos-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3) var(--space-4);
+  max-width: 1120px;
+  margin: calc(var(--space-5) * -1) auto var(--space-6);
+}
+
+.photos-count {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.photos-count:empty {
+  display: none;
+}
+
+/* Muro: columnas tipo "masonry", polaroids un poco torcidas. */
+.photo-wall {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  columns: 2 150px;
+  column-gap: clamp(0.8rem, 2.5vw, 1.6rem);
+}
+
+@media (min-width: 700px) {
+  .photo-wall { columns: 3 200px; max-width: min(1120px, calc(var(--count, 4) * 290px)); }
+}
+
+@media (min-width: 1000px) {
+  .photo-wall { columns: 4 220px; }
+}
+
+.photo-wall[style*="--count: 1"] {
+  max-width: 320px;
+  columns: 1;
+}
+
+.photo-wall__item {
+  break-inside: avoid;
+  padding: 0.5rem 0.2rem 1.1rem;
+}
+
+.polaroid {
+  position: relative;
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.55rem 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 4px;
+  background: #fffdf8;
+  box-shadow: 0 1px 2px rgb(62 31 79 / 0.12), 0 12px 26px -14px rgb(62 31 79 / 0.45);
+  color: var(--plum);
+  text-align: left;
+  cursor: zoom-in;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform var(--dur-base) var(--ease-organic), box-shadow var(--dur-base);
+}
+
+.polaroid:hover,
+.polaroid:focus-visible {
+  transform: rotate(0deg) translateY(-4px) scale(1.02);
+  box-shadow: 0 2px 4px rgb(62 31 79 / 0.14), 0 22px 40px -16px rgb(62 31 79 / 0.5);
+}
+
+.polaroid__frame {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: var(--ratio, 4 / 3);
+  max-height: 26rem;
+  border-radius: 2px;
+  background: linear-gradient(110deg, #efe6f7 30%, #f8f2fb 50%, #efe6f7 70%) 0 0 / 300% 100%;
+  animation: photo-shimmer 1.4s linear infinite;
+}
+
+.polaroid__frame.is-loaded {
+  animation: none;
+  background: #efe6f7;
+}
+
+.polaroid__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--dur-slow) ease;
+}
+
+.polaroid__frame.is-loaded .polaroid__img {
+  opacity: 1;
+}
+
+[data-photo-frame].is-missing {
+  animation: none;
+  background: #efe6f7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z' fill='none' stroke='%238e6a9c' stroke-width='1.4'/%3E%3C/svg%3E") center / 40px no-repeat;
+}
+
+/* Cinta washi del color de la flor del recuerdo */
+.polaroid__tape {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 34%;
+  max-width: 92px;
+  height: 22px;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.22) 0 4px, transparent 4px 9px),
+    color-mix(in srgb, var(--tape, #7b4fbf) 62%, transparent);
+  clip-path: polygon(3% 0, 97% 4%, 100% 50%, 96% 100%, 2% 96%, 0 50%);
+  transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) * -1.6));
+  pointer-events: none;
+}
+
+.polaroid__caption {
+  display: grid;
+  gap: 0.1rem;
+  padding-inline: 0.15rem;
+}
+
+.polaroid__title {
+  font-family: var(--font-hand);
+  font-size: 1.32rem;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.polaroid__date {
+  color: #5b4a63;
+  font-size: 0.74rem;
+}
+
+.photos-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.photos-empty[hidden] {
+  display: none;
+}
+
+.photos-more {
+  display: flex;
+  margin: var(--space-5) auto 0;
+}
+
+.photos-more[hidden] {
+  display: none;
+}
+
+@keyframes photo-shimmer {
+  to { background-position: -150% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .polaroid { transition: none; }
+  .polaroid__frame { animation: none; }
+}
+
+:root[data-theme="dark"] .act--photos {
+  background:
+    radial-gradient(50% 30% at 15% 10%, rgb(123 79 191 / 0.22), transparent 70%),
+    radial-gradient(40% 30% at 90% 70%, rgb(201 182 242 / 0.08), transparent 70%),
+    var(--bg-letters-top);
+}
+
+:root[data-theme="dark"] .polaroid {
+  background: #f4ede3;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 30px -14px rgb(0 0 0 / 0.8);
+}
+
+/* ───────── Ver una foto ───────── */
+/* Visor oscuro tipo galería */
+.photo-view .dialog__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  overflow: auto;
+  background: #1d0f28;
+  color: #f3ecf8;
+}
+
+.photo-view .dialog__body {
+  flex: 1;
+  grid-template-rows: 1fr auto;
+}
+
+.photo-view__figure {
+  display: grid;
+  align-content: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.photo-view__img {
+  display: block;
+  width: 100%;
+  max-height: calc(100dvh - 15rem);
+  aspect-ratio: var(--ratio, 4 / 3);
+  object-fit: contain;
+  border-radius: var(--radius-s);
+  background: #120a1a;
+}
+
+.photo-view__caption {
+  display: grid;
+  gap: 0.2rem;
+  padding-right: 3rem;
+}
+
+.photo-view__title {
+  font-family: var(--font-hand);
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.photo-view__date,
+.photo-view__count {
+  margin: 0;
+  color: #cfc2da;
+  font-size: var(--step--1);
+}
+
+.photo-view__count:empty {
+  display: none;
+}
+
+.photo-view__notes {
+  white-space: pre-line;
+}
+
+.photo-view__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.photo-view__nav .btn--primary {
+  margin-left: auto;
+}
+
+.photo-view .btn--ghost {
+  border-color: rgb(243 236 248 / 0.35);
+  color: #f3ecf8;
+}
+
+.photo-view .btn--primary {
+  background: #c9b6f2;
+  color: #2a1638;
+}
+
+.photo-view .dialog__close {
+  background: rgb(29 15 40 / 0.7);
+  color: #f3ecf8;
+}
+
+/* El botón de cerrar flota sobre la foto. */
+.photo-view .dialog__close {
+  top: calc(var(--space-4) + 8px);
+  right: calc(var(--space-4) + 8px);
+}
+
+@media (max-width: 640px) {
+  .photo-view .dialog__panel {
+    width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    padding: var(--space-3);
+  }
+
+  .photo-view__img {
+    max-height: calc(100dvh - 13rem);
+  }
+
+  .photo-view .dialog__close {
+    top: calc(var(--space-3) + 6px);
+    right: calc(var(--space-3) + 6px);
+  }
+}
+
+/* ───────── Subir fotos ───────── */
+.photo-upload .dialog__panel {
+  width: min(640px, 100vw - 1.5rem);
+}
+
+.photo-upload__intro {
+  color: var(--ink-soft);
+}
+
+.photo-upload__form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.photo-upload__list {
+  display: grid;
+  gap: var(--space-3);
+  max-height: min(52vh, 30rem);
+  margin: 0;
+  padding: 0 0.25rem 0 0;
+  overflow: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+
+.photo-upload__item {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--card);
+  transition: opacity var(--dur-base);
+}
+
+.photo-upload__preview {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-s);
+  object-fit: cover;
+  background: var(--lavender-soft);
+}
+
+.photo-upload__fields {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.photo-upload__fields .field {
+  gap: 0.2rem;
+}
+
+.photo-upload__status {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--step--1);
+}
+
+.photo-upload__status:empty {
+  display: none;
+}
+
+.photo-upload__item.is-uploading {
+  opacity: 0.6;
+}
+
+.photo-upload__item.is-done {
+  opacity: 0.45;
+}
+
+.photo-upload__item.is-error {
+  border-color: var(--danger);
+}
+
+.photo-upload__progress {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.photo-upload__progress:empty {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .photo-upload__item {
+    grid-template-columns: 72px 1fr;
+  }
+
+  .photo-upload__preview {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+/* ───────── Foto dentro de la hoja del día ───────── */
+.memory-card__photo {
+  display: block;
+  width: 100%;
+  margin: var(--space-2) 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  background: var(--lavender-soft);
+  cursor: zoom-in;
+}
+
+.memory-card__photo img {
+  display: block;
+  width: 100%;
+  max-height: 14rem;
+  object-fit: cover;
+}
+
+.photo-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.photo-field__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.photo-field__preview {
+  width: 88px;
+  height: 88px;
+  border-radius: var(--radius-s);
+  object-fit: cover;
+  background: var(--lavender-soft);
+}
+
+.photo-field__preview[hidden] {
+  display: none;
+}

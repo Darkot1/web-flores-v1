@@ -7,6 +7,16 @@ import { config } from "../config.js";
 import { initialLetters } from "../data/letters.js";
 import { createId } from "./seed.js";
 import { isDateKey, todayKey } from "./dates.js";
+import { createPhotoService } from "./photos.js";
+
+/** Una foto válida guardada en un recuerdo. */
+const cleanPhoto = (photo) =>
+  photo && typeof photo.path === "string" && typeof photo.thumb === "string"
+    ? { path: photo.path, thumb: photo.thumb, w: Number(photo.w) || 0, h: Number(photo.h) || 0 }
+    : null;
+
+/** Al borrar, la foto espera un poco por si se pulsa "Deshacer". */
+const PHOTO_GRACE_MS = 15_000;
 
 const READ_KEY = "jardin:read-letters";
 
@@ -28,6 +38,9 @@ export const createStore = (storage) => {
     settings: {},
     read: loadRead(),
   };
+
+  const photos = createPhotoService(storage.photos ?? null, { persistUrls: storage.mode === "shared" });
+  const photoTimers = new Map();
 
   const emit = (event) => listeners.forEach((fn) => fn(event, api));
 
@@ -73,7 +86,13 @@ export const createStore = (storage) => {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+    photos,
     today: () => todayKey(),
+    /** Recuerdos con foto, del más reciente al más antiguo. */
+    photoMemories: () =>
+      state.memories
+        .filter((m) => m.photo)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
     settings,
     memories: () => [...state.memories].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)),
     memoriesOn: (date) => api.memories().filter((m) => m.date === date),
@@ -114,10 +133,13 @@ export const createStore = (storage) => {
         author: input.author === "el" || input.author === "ella" ? input.author : null,
         isMilestone: Boolean(input.isMilestone),
         spot: input.spot ?? existing?.spot ?? null,
+        photo: cleanPhoto(input.photo !== undefined ? input.photo : existing?.photo),
         createdAt: existing?.createdAt ?? new Date().toISOString(),
       };
       await guard(() => storage.saveMemory(memory));
       state.memories = [...state.memories.filter((m) => m.id !== memory.id), memory];
+      // Foto cambiada o quitada: la vieja ya no hace falta.
+      if (existing?.photo && existing.photo.path !== memory.photo?.path) photos.remove(existing.photo);
       emit({ type: "memories", freshId: existing ? null : memory.id, changedId: memory.id });
       return memory;
     },
@@ -128,8 +150,11 @@ export const createStore = (storage) => {
       if (!memory) return () => {};
       await guard(() => storage.deleteMemory(id));
       state.memories = state.memories.filter((m) => m.id !== id);
+      if (memory.photo) photoTimers.set(id, setTimeout(() => photos.remove(memory.photo), PHOTO_GRACE_MS));
       emit({ type: "memories", removedId: id });
       return async () => {
+        clearTimeout(photoTimers.get(id));
+        photoTimers.delete(id);
         await guard(() => storage.saveMemory(memory));
         state.memories = [...state.memories, memory];
         emit({ type: "memories", freshId: memory.id });

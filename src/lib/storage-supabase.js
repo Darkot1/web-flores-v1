@@ -14,8 +14,8 @@ import { createClient } from "@supabase/supabase-js";
 const CACHE_KEY = "jardin:shared-cache";
 const QUEUE_KEY = "jardin:shared-queue";
 
-const toMemoryRow = (m) => ({ id: m.id, date: m.date, title: m.title, notes: m.notes ?? "", author: m.author, is_milestone: Boolean(m.isMilestone), spot: m.spot ?? null, created_at: m.createdAt });
-const fromMemoryRow = (r) => ({ id: r.id, date: r.date, title: r.title, notes: r.notes ?? "", author: r.author, isMilestone: r.is_milestone, spot: r.spot ?? null, createdAt: r.created_at });
+const toMemoryRow = (m) => ({ id: m.id, date: m.date, title: m.title, notes: m.notes ?? "", author: m.author, is_milestone: Boolean(m.isMilestone), spot: m.spot ?? null, photo: m.photo ?? null, created_at: m.createdAt });
+const fromMemoryRow = (r) => ({ id: r.id, date: r.date, title: r.title, notes: r.notes ?? "", author: r.author, isMilestone: r.is_milestone, spot: r.spot ?? null, photo: r.photo ?? null, createdAt: r.created_at });
 const toLetterRow = (l) => ({
   id: l.id, date: l.date, title: l.title, from_author: l.from, to_author: l.to, intro: l.intro ?? "",
   body: l.body, signature: l.signature, flower: l.flower, seal_color: l.sealColor, created_at: l.createdAt,
@@ -93,8 +93,47 @@ export const createSupabaseStorage = async ({ url, anonKey, code, onStatus = () 
   await rpc("garden_check");
   window.addEventListener("online", () => flush().catch(() => {}));
 
+  // Fotos: todo pasa por la función Edge "fotos", que comprueba el código.
+  const fotos = async (body) => {
+    const { data, error } = await client.functions.invoke("fotos", { body: { code, ...body } });
+    if (error) {
+      let message = error.message;
+      try {
+        message = (await error.context?.json())?.error ?? message;
+      } catch {
+        /* ignorar */
+      }
+      throw Object.assign(new Error(message === "invalid_code" ? "El código del jardín no es válido." : "No pude hablar con el jardín. Revisa la conexión."), { code: message });
+    }
+    return data;
+  };
+  const photos = {
+    async upload(blobs) {
+      const slots = await fotos({ action: "upload", count: blobs.length });
+      await Promise.all(
+        blobs.map(async (blob, i) => {
+          const { error } = await client.storage.from("fotos").uploadToSignedUrl(slots[i].path, slots[i].token, blob, { contentType: "image/jpeg" });
+          if (error) throw new Error("No se pudo subir la foto. Revisa la conexión.");
+        }),
+      );
+      return slots.map((s) => s.path);
+    },
+    async sign(paths) {
+      const out = {};
+      for (let i = 0; i < paths.length; i += 250) {
+        const { urls } = await fotos({ action: "sign", paths: paths.slice(i, i + 250) });
+        Object.assign(out, urls);
+      }
+      return out;
+    },
+    async remove(paths) {
+      await fotos({ action: "delete", paths });
+    },
+  };
+
   return {
     mode: "shared",
+    photos,
     async listMemories() {
       try {
         await flush();

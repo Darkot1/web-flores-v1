@@ -19,7 +19,7 @@ const h = (tag, className, text) => {
 
 let uid = 0;
 
-export const createMemorySheet = ({ store, onPlanted, onClosed }) => {
+export const createMemorySheet = ({ store, onPlanted, onClosed, onOpenPhoto }) => {
   const titleId = "sheet-title";
   const sheet = createDialog({ className: "sheet", labelledBy: titleId });
   let date = null;
@@ -66,6 +66,59 @@ export const createMemorySheet = ({ store, onPlanted, onClosed }) => {
   Object.assign(notesInput, { name: "notes", maxLength: 2000, rows: 4, placeholder: "Escribe aquí el recuerdo…" });
   notesField.append(notesInput);
 
+  // Foto (opcional)
+  const photoField = h("div", "photo-field");
+  photoField.append(h("span", "field__label", "Foto (opcional)"));
+  const photoRow = h("div", "photo-field__row");
+  const photoPreview = h("img", "photo-field__preview");
+  photoPreview.alt = "";
+  photoPreview.hidden = true;
+  const photoPick = Object.assign(h("button", "btn btn--ghost", "Añadir foto"), { type: "button" });
+  const photoRemove = Object.assign(h("button", "btn btn--quiet", "Quitar foto"), { type: "button" });
+  const photoInput = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", className: "visually-hidden", tabIndex: -1 });
+  photoInput.setAttribute("aria-hidden", "true");
+  photoRow.append(photoPreview, photoPick, photoRemove, photoInput);
+  photoField.append(photoRow);
+  photoField.hidden = !store.photos.available;
+  // undefined = sin cambios; File = foto nueva; null = quitarla
+  let photoChange;
+  let photoUrl = null;
+  let currentPhoto = null;
+
+  const setPhotoPreview = (src) => {
+    photoPreview.hidden = !src;
+    if (src) photoPreview.src = src;
+    photoPick.textContent = src ? "Cambiar foto" : "Añadir foto";
+    photoRemove.hidden = !src;
+  };
+  const resetPhoto = (memory) => {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = null;
+    photoChange = undefined;
+    currentPhoto = memory?.photo ?? null;
+    setPhotoPreview(currentPhoto ? store.photos.url(currentPhoto.thumb) || "" : null);
+    if (currentPhoto && !store.photos.url(currentPhoto.thumb)) {
+      store.photos.urlFor(currentPhoto.thumb).then((u) => photoChange === undefined && u && setPhotoPreview(u)).catch(() => {});
+    }
+  };
+  photoPick.addEventListener("click", () => photoInput.click());
+  photoInput.addEventListener("change", () => {
+    const file = photoInput.files[0];
+    photoInput.value = "";
+    if (!file) return;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = URL.createObjectURL(file);
+    photoChange = file;
+    dirty = true;
+    setPhotoPreview(photoUrl);
+  });
+  photoRemove.addEventListener("click", () => {
+    photoChange = null;
+    dirty = true;
+    setPhotoPreview(null);
+    photoPick.focus();
+  });
+
   const authorSet = h("fieldset", "choice-row");
   authorSet.append(h("legend", "", "¿Quién lo siembra?"));
   const authorInputs = {};
@@ -98,7 +151,7 @@ export const createMemorySheet = ({ store, onPlanted, onClosed }) => {
   const submit = h("button", "btn btn--primary", "Plantar recuerdo");
   submit.type = "submit";
   actions.append(cancelEdit, submit);
-  form.append(formTitle, spotNote, titleField, dateField, notesField, authorSet, milestoneLabel, error, actions);
+  form.append(formTitle, spotNote, titleField, dateField, notesField, photoField, authorSet, milestoneLabel, error, actions);
 
   const discardBar = h("div", "discard-bar");
   discardBar.hidden = true;
@@ -129,6 +182,7 @@ export const createMemorySheet = ({ store, onPlanted, onClosed }) => {
     notesInput.value = memory?.notes ?? "";
     (authorInputs[memory?.author ?? ""] ?? authorInputs[""]).checked = true;
     milestoneInput.checked = Boolean(memory?.isMilestone);
+    resetPhoto(memory);
     error.hidden = true;
     titleInput.removeAttribute("aria-invalid");
     dirty = false;
@@ -190,6 +244,21 @@ export const createMemorySheet = ({ store, onPlanted, onClosed }) => {
       if (memory.isMilestone) tags.append(h("span", "tag tag--special", "Día especial"));
       tags.append(h("span", "tag tag--stage", STAGE_LABELS[stage]));
       content.append(heading, tags);
+      if (memory.photo) {
+        const photoBtn = h("button", "memory-card__photo");
+        photoBtn.type = "button";
+        photoBtn.setAttribute("aria-label", `Ver la foto de “${memory.title}”`);
+        photoBtn.dataset.photoFrame = "";
+        const img = h("img");
+        img.alt = "";
+        img.decoding = "async";
+        photoBtn.append(img);
+        const ready = store.photos.url(memory.photo.thumb);
+        if (ready) img.src = ready;
+        else store.photos.urlFor(memory.photo.thumb).then((u) => u && (img.src = u)).catch(() => photoBtn.classList.add("is-missing"));
+        photoBtn.addEventListener("click", () => onOpenPhoto?.(memory, photoBtn));
+        content.append(photoBtn);
+      }
       if (memory.notes) {
         for (const para of memory.notes.split(/\n{2,}/)) content.append(h("p", "memory-card__notes", para));
       }
@@ -296,6 +365,11 @@ export const createMemorySheet = ({ store, onPlanted, onClosed }) => {
       const author = Object.entries(authorInputs).find(([, input]) => input.checked)?.[0] || null;
       const wasEditing = Boolean(editingId);
       const chosenDate = /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value) ? dateInput.value : date;
+      let photo = photoChange === null ? null : undefined;
+      if (photoChange instanceof File) {
+        submit.textContent = "Subiendo la foto…";
+        photo = await store.photos.add(photoChange);
+      }
       const memory = await store.saveMemory({
         id: editingId,
         date: chosenDate,
@@ -304,6 +378,7 @@ export const createMemorySheet = ({ store, onPlanted, onClosed }) => {
         author,
         isMilestone: milestoneInput.checked,
         spot: editingId ? undefined : pendingSpot,
+        photo,
       });
       pendingSpot = null;
       dirty = false;
@@ -318,6 +393,7 @@ export const createMemorySheet = ({ store, onPlanted, onClosed }) => {
       error.hidden = false;
     } finally {
       submit.disabled = false;
+      submit.textContent = editingId ? "Guardar cambios" : "Plantar recuerdo";
     }
   });
 

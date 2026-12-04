@@ -3,6 +3,7 @@
  * Lo que se planta aquí solo se ve en este dispositivo.
  */
 import { emptyState, migrateState } from "./migrate.js";
+import { createLocalPhotoAdapter } from "./photos.js";
 
 const KEY = "jardin:v2";
 const LEGACY_KEY = "garden-memories-v1";
@@ -51,6 +52,7 @@ export const createLocalStorage = () => {
 
   return {
     mode: "local",
+    photos: createLocalPhotoAdapter(),
     async listMemories() {
       return structuredClone(state.memories);
     },

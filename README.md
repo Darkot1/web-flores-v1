@@ -49,6 +49,11 @@ Añade objetos al array con el mismo formato (`from`/`to` son `"el"` o `"ella"`)
 
 Los recuerdos y las flores silvestres se reparten por todo el prado, desde el camino hasta los bordes.
 
+**Sesión de fotos** (sección **Fotos**): "Subir fotos" deja elegir varias a la vez. Cada foto se
+convierte en un recuerdo con su flor en el jardín; la fecha se toma de la cámara (EXIF) y se puede
+cambiar. Las fotos se reducen en el navegador (2048 px y una miniatura de 520 px) antes de subirse.
+También se puede añadir, cambiar o quitar la foto de cualquier recuerdo al editarlo.
+
 **Sembrar en un sitio del jardín:** toca la tierra y elige "Sembrar un recuerdo aquí". El recuerdo crece justo en ese punto, que queda guardado. Lo que se siembra desde el calendario se coloca solo a lo largo del camino según su fecha.
 
 ## Guardado: modo local y modo compartido
@@ -57,15 +62,25 @@ Los recuerdos y las flores silvestres se reparten por todo el prado, desde el ca
 | --- | --- | --- |
 | Dónde vive | `localStorage` de cada navegador | Base de datos en Supabase |
 | Quién lo ve | Solo ese dispositivo | Los dos, cada uno en su dispositivo |
-| Requisitos | Ninguno | `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` |
+| Requisitos | Ninguno | `config.supabase` (ya apunta al proyecto "jardin") o `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` |
+| Fotos | IndexedDB de ese navegador | Bucket privado `fotos` (URLs firmadas 7 días) |
 | Copia de seguridad | Ajustes → Descargar / Restaurar copia | En la nube |
 
-Para activar el modo compartido:
+El proyecto Supabase **jardin** ya está montado (tablas, funciones, bucket `fotos` y la función
+Edge `fotos`) y la web apunta a él desde `src/config.js`. Para entrar:
 
-1. Crea un proyecto en Supabase y ejecuta `supabase/schema.sql` en el SQL Editor.
-2. Crea vuestro jardín con un código largo y privado (la última línea del SQL, descomentada).
-3. Copia `.env.example` a `.env` con la URL y la anon key, y vuelve a hacer build/deploy.
-4. Abrid la web con el enlace `https://tu-web/#c=TU-CODIGO`. El código se recuerda en cada dispositivo y se borra de la barra de direcciones.
+- Abrid la web con el enlace `https://tu-web/#c=TU-CODIGO`. El código se recuerda en cada
+  dispositivo y se borra de la barra de direcciones. Sin el enlace, la web pide el código.
+- La primera vez que un dispositivo entra al jardín compartido, si la nube está vacía, sube solo lo
+  que tenía guardado en local (recuerdos, cartas, ajustes y fotos).
+
+Para montarlo en otro proyecto: ejecuta `supabase/schema.sql`, despliega
+`supabase/functions/fotos` (`supabase functions deploy fotos`), crea el jardín con un código largo
+(la última línea del SQL) y cambia `config.supabase` o las variables de `.env`.
+
+**Fotos privadas:** el bucket `fotos` es privado y la anon key no puede leerlo ni escribir en él. La
+función Edge `fotos` comprueba el código del jardín y firma subidas y lecturas solo dentro de la
+carpeta de ese jardín. Al borrar un recuerdo, su foto se borra a los 15 s (da tiempo a "Deshacer").
 
 Las tablas tienen RLS sin políticas: la anon key, que es pública, no puede leer nada por sí sola.
 Todo pasa por funciones que exigen el código. Sin conexión se guarda en local y se sincroniza al volver.
@@ -78,14 +93,15 @@ src/
   main.js                 arranque y orquestación
   config.js               nombre, fecha, autores, textos, clima
   data/letters.js         cartas iniciales
-  lib/                    storage (+ local, supabase), store, migrate, dates, seed, motion, audio
+  lib/                    storage (+ local, supabase), store, photos, migrate, dates, seed, motion, audio
   garden/growth.js        reglas puras: etapas, hitos, estaciones, matas
   garden/layout.js        posiciones deterministas (camino en perspectiva)
   garden/symbols.js       sprite SVG (<symbol>/<use>)
   garden/renderer.js      dibujo e interacción del jardín
   components/             daisy, intro, counters, calendar, memory-sheet, timeline,
-                          letters, letter-composer, settings, modal, toast
-  styles/                 tokens, base, hero, calendar, garden, letters, dialogs
+                          photo-session, letters, letter-composer, settings, modal, toast
+  styles/                 tokens, base, hero, calendar, garden, photos, letters, dialogs
 supabase/schema.sql
+supabase/functions/fotos/ función Edge que protege las fotos
 tests/
 ```

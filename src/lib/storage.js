@@ -9,10 +9,19 @@
  *   VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY y hay código de jardín.
  */
 import { createLocalStorage } from "./storage-local.js";
+import { config } from "../config.js";
 
 const CODE_KEY = "jardin:code";
 
-export const isSharedConfigured = () => Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
+const sharedConfig = () => ({
+  url: import.meta.env.VITE_SUPABASE_URL || config.supabase?.url,
+  anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || config.supabase?.anonKey,
+});
+
+export const isSharedConfigured = () => {
+  const { url, anonKey } = sharedConfig();
+  return Boolean(url && anonKey);
+};
 
 /** Lee el código privado del enlace (#c=CODIGO) y lo recuerda en el dispositivo. */
 export const readGardenCode = () => {
@@ -51,8 +60,7 @@ export const createStorage = async ({ code, onStatus } = {}) => {
   if (isSharedConfigured() && code) {
     const { createSupabaseStorage } = await import("./storage-supabase.js");
     return createSupabaseStorage({
-      url: import.meta.env.VITE_SUPABASE_URL,
-      anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+      ...sharedConfig(),
       code,
       onStatus,
     });

@@ -1,0 +1,347 @@
+/**
+ * Sesión de fotos: un muro de fotos (polaroids) hecho de los recuerdos que
+ * tienen foto. Subir fotos crea recuerdos, y cada uno florece en el jardín.
+ */
+import { createDialog } from "./modal.js";
+import { showToast } from "./toast.js";
+import { PETAL_PALETTES } from "./daisy.js";
+import { formatLong } from "../lib/dates.js";
+import { hashString } from "../lib/seed.js";
+import { photoDate } from "../lib/photos.js";
+import { flowerColorFor } from "../garden/growth.js";
+
+const h = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+const PAGE = 24;
+const MAX_BATCH = 20;
+let uid = 0;
+
+/** Pone la URL de una ruta en un <img> cuando esté lista. */
+export const fillPhoto = async (img, photos, path) => {
+  const ready = photos.url(path);
+  if (ready) {
+    img.src = ready;
+    return;
+  }
+  try {
+    const url = await photos.urlFor(path);
+    if (url) img.src = url;
+    else img.closest("[data-photo-frame]")?.classList.add("is-missing");
+  } catch {
+    img.closest("[data-photo-frame]")?.classList.add("is-missing");
+  }
+};
+
+/* ───────── Ver una foto en grande ───────── */
+
+export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
+  const titleId = `photo-view-title-${++uid}`;
+  const view = createDialog({ className: "photo-view", labelledBy: titleId });
+  view.panel.classList.add("on-dark");
+  const frame = h("figure", "photo-view__figure");
+  frame.dataset.photoFrame = "";
+  const img = h("img", "photo-view__img");
+  img.decoding = "async";
+  const caption = h("figcaption", "photo-view__caption");
+  const title = h("h2", "photo-view__title");
+  title.id = titleId;
+  const date = h("p", "photo-view__date");
+  const notes = h("p", "photo-view__notes");
+  const count = h("p", "photo-view__count");
+  count.setAttribute("aria-live", "polite");
+  caption.append(title, date, notes, count);
+  frame.append(img, caption);
+
+  const nav = h("div", "photo-view__nav");
+  const prev = h("button", "btn btn--ghost btn--icon", "");
+  prev.type = "button";
+  prev.setAttribute("aria-label", "Foto anterior");
+  prev.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const next = h("button", "btn btn--ghost btn--icon", "");
+  next.type = "button";
+  next.setAttribute("aria-label", "Foto siguiente");
+  next.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const flower = h("button", "btn btn--ghost", "Ver su flor");
+  flower.type = "button";
+  const edit = h("button", "btn btn--primary", "Editar");
+  edit.type = "button";
+  nav.append(prev, next, flower, edit);
+  view.body.append(frame, nav);
+
+  let list = [];
+  let index = 0;
+
+  const show = (i) => {
+    index = (i + list.length) % list.length;
+    const memory = list[index];
+    const { authors } = store.settings();
+    title.textContent = memory.title;
+    date.textContent = [formatLong(memory.date), memory.author ? authors[memory.author] : ""].filter(Boolean).join(" · ");
+    notes.textContent = memory.notes;
+    notes.hidden = !memory.notes;
+    img.alt = memory.title;
+    frame.classList.remove("is-missing");
+    frame.style.setProperty("--ratio", memory.photo.w && memory.photo.h ? `${memory.photo.w} / ${memory.photo.h}` : "4 / 3");
+    // Primero la miniatura (ya está en caché), luego la grande.
+    img.src = store.photos.url(memory.photo.thumb) ?? "";
+    fillPhoto(img, store.photos, memory.photo.path);
+    count.textContent = list.length > 1 ? `${index + 1} de ${list.length}` : "";
+    prev.hidden = next.hidden = list.length < 2;
+  };
+
+  prev.addEventListener("click", () => show(index - 1));
+  next.addEventListener("click", () => show(index + 1));
+  view.dialog.addEventListener("keydown", (event) => {
+    if (event.target.closest("input, textarea")) return;
+    if (event.key === "ArrowLeft") show(index - 1);
+    if (event.key === "ArrowRight") show(index + 1);
+  });
+  // Deslizar en el móvil
+  let touchX = null;
+  frame.addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
+  frame.addEventListener("touchend", (e) => {
+    if (touchX == null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1));
+  });
+  flower.addEventListener("click", () => {
+    const memory = list[index];
+    view.close();
+    setTimeout(() => onRevealFlower?.(memory), 220);
+  });
+  edit.addEventListener("click", () => {
+    const memory = list[index];
+    view.close();
+    setTimeout(() => onEdit?.(memory), 220);
+  });
+
+  return {
+    open(memories, memoryId, opener) {
+      list = memories.filter((m) => m.photo);
+      if (!list.length) return;
+      show(Math.max(0, list.findIndex((m) => m.id === memoryId)));
+      view.open(opener);
+      setTimeout(() => (list.length > 1 ? next : edit).focus(), 30);
+    },
+  };
+};
+
+/* ───────── Subir fotos ───────── */
+
+const openUploadDialog = ({ store, files, onDone }) => {
+  const titleId = `photo-upload-title-${++uid}`;
+  const dialog = createDialog({ className: "settings photo-upload", labelledBy: titleId });
+  const chosen = files.slice(0, MAX_BATCH);
+  const title = h("h2", "settings__title", chosen.length === 1 ? "Una foto nueva" : `${chosen.length} fotos nuevas`);
+  title.id = titleId;
+  const intro = h("p", "photo-upload__intro", "Cada foto será un recuerdo y una flor en el jardín.");
+  if (files.length > MAX_BATCH) intro.textContent += ` Subo las primeras ${MAX_BATCH}; las demás, en otra tanda.`;
+
+  const form = h("form", "photo-upload__form");
+  form.noValidate = true;
+  const list = h("ul", "photo-upload__list");
+  list.setAttribute("role", "list");
+  const urls = [];
+  const rows = chosen.map((file, i) => {
+    const li = h("li", "photo-upload__item");
+    const preview = h("img", "photo-upload__preview");
+    const url = URL.createObjectURL(file);
+    urls.push(url);
+    preview.src = url;
+    preview.alt = "";
+    const fields = h("div", "photo-upload__fields");
+    const titleLabel = h("label", "field");
+    titleLabel.append(h("span", "field__label", chosen.length > 1 ? `Título de la foto ${i + 1}` : "Título"));
+    const titleInput = Object.assign(h("input", "field__input"), { type: "text", maxLength: 120, placeholder: "Ej. Atardecer en la playa", autocomplete: "off" });
+    titleLabel.append(titleInput);
+    const dateLabel = h("label", "field");
+    dateLabel.append(h("span", "field__label", "Fecha"));
+    const dateInput = Object.assign(h("input", "field__input"), { type: "date", required: true, value: store.today() });
+    dateLabel.append(dateInput);
+    const status = h("p", "photo-upload__status");
+    fields.append(titleLabel, dateLabel, status);
+    li.append(preview, fields);
+    list.append(li);
+    // La fecha de la cámara, si la tiene.
+    photoDate(file).then((key) => {
+      if (key && key <= store.today() && !dateInput.dataset.touched) dateInput.value = key;
+    });
+    dateInput.addEventListener("input", () => (dateInput.dataset.touched = "1"));
+    return { file, li, titleInput, dateInput, status, done: false };
+  });
+
+  const n = ++uid;
+  const authorSet = h("fieldset", "choice-row");
+  authorSet.append(h("legend", "", "¿Quién las sube?"));
+  const { authors } = store.settings();
+  const authorInputs = {};
+  for (const [value, text] of [["el", authors.el], ["ella", authors.ella], ["", "Los dos"]]) {
+    const label = h("label", "choice");
+    const input = Object.assign(document.createElement("input"), { type: "radio", name: `photo-author-${n}`, value, checked: value === "" });
+    authorInputs[value] = input;
+    label.append(input, h("span", "", text));
+    authorSet.append(label);
+  }
+
+  const progress = h("p", "photo-upload__progress");
+  progress.setAttribute("aria-live", "polite");
+  const actions = h("div", "sheet__actions");
+  const cancel = Object.assign(h("button", "btn btn--ghost", "Cancelar"), { type: "button" });
+  const submit = Object.assign(h("button", "btn btn--primary", chosen.length === 1 ? "Plantar la foto" : `Plantar ${chosen.length} fotos`), { type: "submit" });
+  actions.append(cancel, submit);
+  form.append(list, authorSet, progress, actions);
+  dialog.body.append(title, intro, form);
+
+  let busy = false;
+  dialog.setBeforeClose(() => !busy);
+  cancel.addEventListener("click", () => dialog.requestClose());
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    busy = true;
+    submit.disabled = cancel.disabled = true;
+    const author = Object.entries(authorInputs).find(([, input]) => input.checked)?.[0] || null;
+    const planted = [];
+    const pending = rows.filter((r) => !r.done);
+    let failed = 0;
+    for (const [i, row] of pending.entries()) {
+      progress.textContent = pending.length > 1 ? `Subiendo ${i + 1} de ${pending.length}…` : "Subiendo la foto…";
+      row.li.classList.add("is-uploading");
+      row.status.textContent = "";
+      try {
+        const photo = await store.photos.add(row.file);
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(row.dateInput.value) ? row.dateInput.value : store.today();
+        const memory = await store.saveMemory({ date, title: row.titleInput.value.trim() || "Una foto", notes: "", author, photo });
+        row.done = true;
+        row.li.classList.add("is-done");
+        planted.push(memory);
+      } catch (error) {
+        failed += 1;
+        row.li.classList.add("is-error");
+        row.status.textContent = error.message || "No se pudo subir.";
+      } finally {
+        row.li.classList.remove("is-uploading");
+      }
+    }
+    busy = false;
+    submit.disabled = cancel.disabled = false;
+    if (!failed) {
+      dialog.close();
+      onDone(planted);
+      return;
+    }
+    progress.textContent = planted.length
+      ? `${planted.length} ya están en el jardín. ${failed === 1 ? "Una no se pudo subir" : `${failed} no se pudieron subir`}: inténtalo otra vez.`
+      : "No se pudo subir. Revisa la conexión e inténtalo otra vez.";
+    rows.filter((r) => r.done).forEach((r) => r.li.remove());
+    submit.textContent = "Reintentar";
+    if (planted.length) onDone(planted, { quiet: true });
+  });
+
+  dialog.onClose(() =>
+    setTimeout(() => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      dialog.dialog.remove();
+    }, 300),
+  );
+  dialog.open(document.activeElement);
+  setTimeout(() => rows[0]?.titleInput.focus(), 30);
+};
+
+/* ───────── El muro de fotos ───────── */
+
+export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
+  const wall = root.querySelector("[data-photos-list]");
+  const empty = root.querySelector("[data-photos-empty]");
+  const countNode = root.querySelector("[data-photos-count]");
+  const more = root.querySelector("[data-photos-more]");
+  const input = root.querySelector("[data-photos-input]");
+  const uploadBtn = root.querySelector("[data-photos-upload]");
+  let shown = PAGE;
+
+  if (!store.photos.available) {
+    uploadBtn.disabled = true;
+    uploadBtn.title = "Este navegador no puede guardar fotos.";
+  }
+
+  const tile = (memory) => {
+    const li = h("li", "photo-wall__item");
+    const tilt = ((hashString(memory.id) % 70) - 35) / 10; // −3.5° … 3.5°
+    li.style.setProperty("--tilt", `${tilt}deg`);
+    const btn = h("button", "polaroid");
+    btn.type = "button";
+    btn.dataset.id = memory.id;
+    btn.setAttribute("aria-label", `${memory.title}, ${formatLong(memory.date)}. Ver en grande`);
+    const frame = h("span", "polaroid__frame");
+    frame.dataset.photoFrame = "";
+    const { w, h: ph } = memory.photo;
+    frame.style.setProperty("--ratio", w && ph ? `${w} / ${ph}` : "4 / 3");
+    const img = h("img", "polaroid__img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.addEventListener("load", () => frame.classList.add("is-loaded"), { once: true });
+    frame.append(img);
+    // Cinta washi del color de su flor
+    const pin = h("span", "polaroid__tape");
+    pin.style.setProperty("--tape", (PETAL_PALETTES[flowerColorFor(memory.id)] ?? PETAL_PALETTES.morada).petal);
+    const caption = h("span", "polaroid__caption");
+    caption.append(h("span", "polaroid__title", memory.title), h("span", "polaroid__date", formatLong(memory.date)));
+    btn.append(frame, pin, caption);
+    btn.addEventListener("click", () => viewer.open(store.photoMemories(), memory.id, btn));
+    li.append(btn);
+    fillPhoto(img, store.photos, memory.photo.thumb);
+    return li;
+  };
+
+  const render = () => {
+    const memories = store.photoMemories();
+    const visible = memories.slice(0, shown);
+    store.photos.prefetch(visible.map((m) => m.photo.thumb));
+    wall.replaceChildren(...visible.map(tile));
+    wall.hidden = !memories.length;
+    // Con pocas fotos, el muro se centra en vez de quedarse a la izquierda.
+    wall.style.setProperty("--count", String(Math.min(visible.length, 4)));
+    empty.hidden = memories.length > 0;
+    more.hidden = memories.length <= shown;
+    more.textContent = `Ver más fotos (${memories.length - shown})`;
+    countNode.textContent = memories.length ? `${memories.length} ${memories.length === 1 ? "foto" : "fotos"}` : "";
+  };
+
+  uploadBtn.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    const files = [...input.files];
+    input.value = "";
+    if (!files.length) return;
+    openUploadDialog({
+      store,
+      files,
+      onDone: (planted, { quiet = false } = {}) => {
+        shown = Math.max(shown, PAGE);
+        if (quiet || !planted.length) return;
+        const last = planted[planted.length - 1];
+        showToast(planted.length === 1 ? "Tu foto ya florece en el jardín." : `Tus ${planted.length} fotos ya florecen en el jardín.`, {
+          action: { label: "Ver su flor", onClick: () => onRevealFlower?.(last) },
+        });
+      },
+    });
+  });
+  more.addEventListener("click", () => {
+    const first = shown;
+    shown += PAGE;
+    render();
+    wall.children[first]?.querySelector("button")?.focus();
+  });
+
+  store.subscribe((event) => {
+    if (event.type === "load" || event.type === "memories" || event.type === "settings") render();
+  });
+  render();
+  return { render };
+};

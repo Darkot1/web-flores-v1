@@ -42,6 +42,12 @@
             </a>
           </li>
           <li>
+            <a href="#fotos" data-nav="fotos">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><circle cx="12" cy="12.5" r="3.3" fill="none" stroke="currentColor" stroke-width="1.7" /></svg>
+              <span>Fotos</span>
+            </a>
+          </li>
+          <li>
             <a href="#cartas" data-nav="cartas">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5.5" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7" /><path d="M3.5 7l8.5 6.5L20.5 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
               <span>Cartas</span>
@@ -145,6 +151,30 @@
             Ajustes del jardín
           </button>
         </div>
+      </section>
+
+      <!-- Sesión de fotos -->
+      <section id="fotos" class="act act--photos" aria-labelledby="photos-title">
+        <header class="act__header reveal">
+          <p class="eyebrow">Sesión de fotos</p>
+          <h2 id="photos-title" class="act__title">Lo que vimos juntos</h2>
+          <p class="act__lead">Cada foto es un recuerdo y florece en el jardín.</p>
+        </header>
+
+        <div class="photos-toolbar">
+          <p class="photos-count" data-photos-count></p>
+          <button class="btn btn--primary" type="button" data-photos-upload>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Subir fotos
+          </button>
+          <input class="visually-hidden" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true" data-photos-input />
+        </div>
+
+        <ul class="photo-wall" role="list" aria-label="Fotos" data-photos-list hidden></ul>
+        <div class="photos-empty" data-photos-empty>
+          <p>Aún no hay fotos. Sube la primera y verás brotar su flor.</p>
+        </div>
+        <button class="btn btn--ghost photos-more" type="button" data-photos-more hidden>Ver más fotos</button>
       </section>
 
       <!-- Acto III · Las cartas -->

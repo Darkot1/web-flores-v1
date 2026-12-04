@@ -18,6 +18,18 @@ export const config = {
   },
   climate: "tropical",
 
+  /**
+   * Jardín compartido (Supabase, proyecto "jardin"). La URL y la anon key son
+   * públicas por diseño: sin el código privado del jardín no abren nada.
+   * Las variables VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY tienen prioridad.
+   * Pon `supabase: null` para usar solo el modo local.
+   */
+  supabase: {
+    url: "https://abytfcdirdhsgwywxuoe.supabase.co",
+    anonKey:
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFieXRmY2RpcmRoc2d3eXd4dW9lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDkwODAsImV4cCI6MjExMTk4NTA4MH0.en_YKhpzVHYPI1rR70X_rNW1TFCyYNCtL940T9T-kds",
+  },
+
   /** Horas (locales) en que el jardín pasa a día y a noche. Colombia: ~6:00 y ~18:00. */
   gardenClock: { sunrise: 6, sunset: 18 },
 
