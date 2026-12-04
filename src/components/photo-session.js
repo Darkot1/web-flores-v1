@@ -7,7 +7,7 @@ import { showToast } from "./toast.js";
 import { PETAL_PALETTES } from "./daisy.js";
 import { formatLong } from "../lib/dates.js";
 import { hashString } from "../lib/seed.js";
-import { photoDate } from "../lib/photos.js";
+import { photoDate, LEGACY_THUMB_W } from "../lib/photos.js";
 import { flowerColorFor } from "../garden/growth.js";
 
 const h = (tag, className, text) => {
@@ -34,6 +34,28 @@ export const fillPhoto = async (img, photos, path) => {
     else img.closest("[data-photo-frame]")?.classList.add("is-missing");
   } catch {
     img.closest("[data-photo-frame]")?.classList.add("is-missing");
+  }
+};
+
+/**
+ * Miniatura nítida: la foto pequeña y la grande van en srcset y el navegador
+ * elige según el tamaño en pantalla y la densidad (móviles con pantalla 3x).
+ */
+export const fillResponsive = async (img, photos, photo, sizes) => {
+  const markMissing = () => img.closest("[data-photo-frame]")?.classList.add("is-missing");
+  try {
+    await photos.prefetch([photo.thumb, photo.path]);
+    const thumb = photos.url(photo.thumb);
+    const full = photos.url(photo.path);
+    if (!thumb && !full) return markMissing();
+    img.sizes = sizes;
+    const set = [];
+    if (thumb) set.push(`${thumb} ${photo.tw || LEGACY_THUMB_W}w`);
+    if (full && photo.w) set.push(`${full} ${photo.w}w`);
+    img.srcset = set.join(", ");
+    img.src = thumb || full;
+  } catch {
+    markMissing();
   }
 };
 
@@ -92,7 +114,29 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
     fillPhoto(img, store.photos, memory.photo.path);
     count.textContent = list.length > 1 ? `${index + 1} de ${list.length}` : "";
     prev.hidden = next.hidden = list.length < 2;
+    if (view.isOpen) fit();
   };
+
+  /** El marco toma el tamaño exacto de la foto: sin franjas vacías. */
+  const fit = () => {
+    const photo = list[index]?.photo;
+    if (!photo) return;
+    const mobile = window.innerWidth <= 640;
+    const w = photo.w || 1600;
+    const ph = photo.h || 1200;
+    const pad = mobile ? 24 : 40;
+    const maxW = Math.min(window.innerWidth - (mobile ? 24 : 96), 1500);
+    for (let pass = 0; pass < 2; pass += 1) {
+      const reserved = caption.offsetHeight + nav.offsetHeight + (mobile ? 56 : 88);
+      const maxH = Math.max(200, window.innerHeight - reserved);
+      const scale = Math.min(maxW / w, maxH / ph, mobile ? Infinity : 1.25);
+      const dw = Math.round(w * scale);
+      img.style.width = `${dw}px`;
+      img.style.height = `${Math.round(ph * scale)}px`;
+      view.panel.style.width = mobile ? "" : `${Math.max(dw + pad, 440)}px`;
+    }
+  };
+  window.addEventListener("resize", () => view.isOpen && fit());
 
   prev.addEventListener("click", () => show(index - 1));
   next.addEventListener("click", () => show(index + 1));
@@ -127,6 +171,7 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
       if (!list.length) return;
       show(Math.max(0, list.findIndex((m) => m.id === memoryId)));
       view.open(opener);
+      fit();
       setTimeout(() => (list.length > 1 ? next : edit).focus(), 30);
     },
   };
@@ -296,14 +341,14 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
     btn.append(frame, pin, caption);
     btn.addEventListener("click", () => viewer.open(store.photoMemories(), memory.id, btn));
     li.append(btn);
-    fillPhoto(img, store.photos, memory.photo.thumb);
+    fillResponsive(img, store.photos, memory.photo, "(max-width: 699px) 46vw, (max-width: 999px) 31vw, 270px");
     return li;
   };
 
   const render = () => {
     const memories = store.photoMemories();
     const visible = memories.slice(0, shown);
-    store.photos.prefetch(visible.map((m) => m.photo.thumb));
+    store.photos.prefetch(visible.flatMap((m) => [m.photo.thumb, m.photo.path]));
     wall.replaceChildren(...visible.map(tile));
     wall.hidden = !memories.length;
     // Con pocas fotos, el muro se centra en vez de quedarse a la izquierda.

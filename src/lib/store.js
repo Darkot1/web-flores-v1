@@ -12,7 +12,7 @@ import { createPhotoService } from "./photos.js";
 /** Una foto válida guardada en un recuerdo. */
 const cleanPhoto = (photo) =>
   photo && typeof photo.path === "string" && typeof photo.thumb === "string"
-    ? { path: photo.path, thumb: photo.thumb, w: Number(photo.w) || 0, h: Number(photo.h) || 0 }
+    ? { path: photo.path, thumb: photo.thumb, w: Number(photo.w) || 0, h: Number(photo.h) || 0, ...(photo.tw ? { tw: Number(photo.tw) } : {}) }
     : null;
 
 /** Al borrar, la foto espera un poco por si se pulsa "Deshacer". */

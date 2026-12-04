@@ -5,7 +5,7 @@
  * jardín y esta función (con la service role, que solo vive aquí) comprueba el
  * código y firma URLs solo dentro de la carpeta de ese jardín.
  *
- *   { code, action: "upload", count }  → [{ path, token }]  (subidas firmadas)
+ *   { code, action: "upload", count, ext } → [{ path, token }]  (subidas firmadas; ext "webp" | "jpg")
  *   { code, action: "sign", paths }    → { urls: { path: url } } (lectura, 7 días)
  *   { code, action: "delete", paths }  → { ok: true }
  */
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
-  let input: { code?: unknown; action?: unknown; paths?: unknown; count?: unknown };
+  let input: { code?: unknown; action?: unknown; paths?: unknown; count?: unknown; ext?: unknown };
   try {
     input = await req.json();
   } catch {
@@ -56,9 +56,10 @@ Deno.serve(async (req) => {
 
   if (input.action === "upload") {
     const count = Math.min(Math.max(Number(input.count) || 1, 1), 40);
+    const ext = input.ext === "webp" ? "webp" : "jpg";
     const out = [];
     for (let i = 0; i < count; i += 1) {
-      const path = `${prefix}${crypto.randomUUID()}.jpg`;
+      const path = `${prefix}${crypto.randomUUID()}.${ext}`;
       const { data, error } = await bucket.createSignedUploadUrl(path);
       if (error) return json({ error: error.message }, 500);
       out.push({ path, token: data.token });

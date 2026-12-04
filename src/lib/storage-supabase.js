@@ -117,10 +117,11 @@ export const createSupabaseStorage = async ({ url, anonKey, code: initialCode, o
   };
   const photos = {
     async upload(blobs) {
-      const slots = await fotos({ action: "upload", count: blobs.length });
+      const ext = blobs[0]?.type === "image/webp" ? "webp" : "jpg";
+      const slots = await fotos({ action: "upload", count: blobs.length, ext });
       await Promise.all(
         blobs.map(async (blob, i) => {
-          const { error } = await client.storage.from("fotos").uploadToSignedUrl(slots[i].path, slots[i].token, blob, { contentType: "image/jpeg" });
+          const { error } = await client.storage.from("fotos").uploadToSignedUrl(slots[i].path, slots[i].token, blob, { contentType: blob.type || "image/jpeg", cacheControl: "31536000" });
           if (error) throw new Error("No se pudo subir la foto. Revisa la conexión.");
         }),
       );

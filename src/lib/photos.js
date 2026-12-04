@@ -2,8 +2,8 @@
  * Fotos de los recuerdos.
  *
  * Cada foto se reduce en el navegador antes de subirla (una versión grande de
- * hasta 2048 px y una miniatura de 520 px, ambas JPEG) y queda guardada en el
- * recuerdo como { path, thumb, w, h }.
+ * hasta 2048 px y una miniatura de 900 px, en WebP; JPEG si el navegador no
+ * sabe generar WebP) y queda guardada en el recuerdo como { path, thumb, w, h, tw }.
  *
  * El "adaptador" lo da el almacenamiento:
  *   - modo compartido → bucket privado de Supabase con URLs firmadas
@@ -12,7 +12,9 @@
  */
 
 const FULL_MAX = 2048;
-const THUMB_MAX = 520;
+const THUMB_MAX = 900;
+/** Miniaturas viejas (antes de guardar `tw`) eran de 520 px; contamos menos para que el muro prefiera la grande. */
+export const LEGACY_THUMB_W = 400;
 
 /* ───────── Fecha en que se tomó la foto (EXIF DateTimeOriginal) ───────── */
 
@@ -113,7 +115,13 @@ const loadImage = async (file) => {
   }
 };
 
-const toJpeg = (source, width, height, max, quality) => {
+const encode = (canvas, quality) =>
+  new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality)).then((blob) =>
+    // Safari antiguo devuelve PNG al pedir WebP: entonces JPEG.
+    blob && blob.type === "image/webp" ? blob : new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality + 0.04)),
+  );
+
+const toWebImage = async (source, width, height, max, quality) => {
   const scale = Math.min(1, max / Math.max(width, height));
   const w = Math.max(1, Math.round(width * scale));
   const h = Math.max(1, Math.round(height * scale));
@@ -125,9 +133,9 @@ const toJpeg = (source, width, height, max, quality) => {
   ctx.fillRect(0, 0, w, h);
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(source, 0, 0, w, h);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve({ blob, w, h }) : reject(new Error("No se pudo preparar la foto."))), "image/jpeg", quality),
-  );
+  const blob = await encode(canvas, quality);
+  if (!blob) throw new Error("No se pudo preparar la foto.");
+  return { blob, w, h };
 };
 
 export const prepareImage = async (file) => {
@@ -142,10 +150,10 @@ export const prepareImage = async (file) => {
   }
   const width = source.width || source.naturalWidth;
   const height = source.height || source.naturalHeight;
-  const full = await toJpeg(source, width, height, FULL_MAX, 0.86);
-  const thumb = await toJpeg(source, width, height, THUMB_MAX, 0.8);
+  const full = await toWebImage(source, width, height, FULL_MAX, 0.84);
+  const thumb = await toWebImage(source, width, height, THUMB_MAX, 0.8);
   source.close?.();
-  return { full: full.blob, thumb: thumb.blob, w: full.w, h: full.h };
+  return { full: full.blob, thumb: thumb.blob, w: full.w, h: full.h, tw: thumb.w };
 };
 
 /* ───────── Servicio de fotos ───────── */
@@ -217,7 +225,7 @@ export const createPhotoService = (adapter, { persistUrls = false } = {}) => {
       // Ya tenemos los bytes: los mostramos al momento sin pedir URL.
       urls.set(path, { url: URL.createObjectURL(image.full), exp, local: true });
       urls.set(thumb, { url: URL.createObjectURL(image.thumb), exp, local: true });
-      return { path, thumb, w: image.w, h: image.h };
+      return { path, thumb, w: image.w, h: image.h, tw: image.tw };
     },
     /** URL de una ruta (o null si aún no está firmada). */
     url(path) {
@@ -272,7 +280,7 @@ export const createLocalPhotoAdapter = () => {
   const objectUrls = new Map();
   return {
     async upload(blobs) {
-      const paths = blobs.map(() => `local/${crypto.randomUUID()}.jpg`);
+      const paths = blobs.map((b) => `local/${crypto.randomUUID()}.${b.type === "image/webp" ? "webp" : "jpg"}`);
       await tx("readwrite", (store) => blobs.forEach((blob, i) => store.put(blob, paths[i])));
       return paths;
     },

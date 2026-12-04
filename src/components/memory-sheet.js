@@ -6,6 +6,7 @@
 import { createDialog } from "./modal.js";
 import { showToast, announce } from "./toast.js";
 import { createDaisy } from "./daisy.js";
+import { fillResponsive } from "./photo-session.js";
 import { formatLong, formatWeekday } from "../lib/dates.js";
 import { seasonFor, stageFor, STAGE_LABELS, flowerColorFor, petalCountFor } from "../garden/growth.js";
 import { config } from "../config.js";
@@ -252,10 +253,13 @@ export const createMemorySheet = ({ store, onPlanted, onClosed, onOpenPhoto }) =
         const img = h("img");
         img.alt = "";
         img.decoding = "async";
+        // Foto completa, con su proporción (sin recortar).
+        if (memory.photo.w && memory.photo.h) {
+          img.width = memory.photo.w;
+          img.height = memory.photo.h;
+        }
         photoBtn.append(img);
-        const ready = store.photos.url(memory.photo.thumb);
-        if (ready) img.src = ready;
-        else store.photos.urlFor(memory.photo.thumb).then((u) => u && (img.src = u)).catch(() => photoBtn.classList.add("is-missing"));
+        fillResponsive(img, store.photos, memory.photo, "(max-width: 640px) 80vw, 380px");
         photoBtn.addEventListener("click", () => onOpenPhoto?.(memory, photoBtn));
         content.append(photoBtn);
       }

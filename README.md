@@ -53,7 +53,8 @@ Los recuerdos y las flores silvestres se reparten por todo el prado, desde el ca
 
 **Sesión de fotos** (sección **Fotos**): "Subir fotos" deja elegir varias a la vez. Cada foto se
 convierte en un recuerdo con su flor en el jardín; la fecha se toma de la cámara (EXIF) y se puede
-cambiar. Las fotos se reducen en el navegador (2048 px y una miniatura de 520 px) antes de subirse.
+cambiar. Las fotos se reducen en el navegador antes de subirse: WebP (JPEG si el navegador no sabe
+generar WebP), 2048 px la grande y 900 px la miniatura. El muro elige sola la versión según la pantalla.
 También se puede añadir, cambiar o quitar la foto de cualquier recuerdo al editarlo.
 
 **Sembrar en un sitio del jardín:** toca la tierra y elige "Sembrar un recuerdo aquí". El recuerdo crece justo en ese punto, que queda guardado. Lo que se siembra desde el calendario se coloca solo a lo largo del camino según su fecha.
