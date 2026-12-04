@@ -552,3 +552,23 @@ textarea.composer__body {
   font-size: var(--step--1);
   font-weight: 600;
 }
+
+.settings__key {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.settings__key .field {
+  width: 100%;
+}
+
+.settings__ok {
+  margin: 0;
+  color: var(--tag-stage-fg);
+  font-weight: 600;
+}
+
+.settings__ok:empty {
+  display: none;
+}

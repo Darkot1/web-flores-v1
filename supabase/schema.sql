@@ -147,16 +147,32 @@ returns void language sql security definer set search_path = public as $$
   update public.gardens set settings = p_settings where id = public._garden_id(p_code);
 $$;
 
+-- Cambiar la llave (el código) del jardín. Exige la llave actual.
+create or replace function public.change_garden_code(p_code text, p_new_code text)
+returns boolean language plpgsql security definer set search_path = public, extensions as $$
+declare gid uuid := public._garden_id(p_code);
+begin
+  if char_length(coalesce(trim(p_new_code), '')) < 8 or char_length(p_new_code) > 200 then
+    raise exception 'code_too_short';
+  end if;
+  update public.gardens set code_hash = encode(extensions.digest(p_new_code, 'sha256'), 'hex') where id = gid;
+  return true;
+exception when unique_violation then
+  raise exception 'code_taken';
+end $$;
+
 revoke execute on function public._garden_id(text) from public, anon, authenticated;
 revoke execute on function
   public.garden_check(text), public.list_memories(text), public.save_memory(text, jsonb),
   public.delete_memory(text, text), public.list_letters(text), public.save_letter(text, jsonb),
-  public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb)
+  public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb),
+  public.change_garden_code(text, text)
 from public, authenticated;
 grant execute on function
   public.garden_check(text), public.list_memories(text), public.save_memory(text, jsonb),
   public.delete_memory(text, text), public.list_letters(text), public.save_letter(text, jsonb),
-  public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb)
+  public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb),
+  public.change_garden_code(text, text)
 to anon;
 
 -- Fotos: bucket privado. Nadie lo lee ni escribe con la anon key; la función

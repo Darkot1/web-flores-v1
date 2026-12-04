@@ -40,7 +40,8 @@ const save = (key, value) => {
   }
 };
 
-export const createSupabaseStorage = async ({ url, anonKey, code, onStatus = () => {} }) => {
+export const createSupabaseStorage = async ({ url, anonKey, code: initialCode, onStatus = () => {} }) => {
+  let code = initialCode;
   const client = createClient(url, anonKey, { auth: { persistSession: false } });
   const cache = load(CACHE_KEY, { memories: [], letters: [], settings: {} });
   let queue = load(QUEUE_KEY, []);
@@ -49,7 +50,8 @@ export const createSupabaseStorage = async ({ url, anonKey, code, onStatus = () 
     const { data, error } = await client.rpc(fn, { p_code: code, ...args });
     if (error) {
       const err = new Error(error.message);
-      err.code = /invalid_code/.test(error.message) ? "invalid_code" : "network";
+      const known = /invalid_code|code_too_short|code_taken/.exec(error.message);
+      err.code = known ? known[0] : "network";
       throw err;
     }
     return data;
@@ -89,8 +91,13 @@ export const createSupabaseStorage = async ({ url, anonKey, code, onStatus = () 
     else list.push(item);
   };
 
-  // Comprueba el código al conectar.
-  await rpc("garden_check");
+  // Comprueba el código al conectar. Sin conexión seguimos con la copia local.
+  try {
+    await rpc("garden_check");
+  } catch (error) {
+    if (error.code === "invalid_code") throw error;
+    onStatus("offline");
+  }
   window.addEventListener("online", () => flush().catch(() => {}));
 
   // Fotos: todo pasa por la función Edge "fotos", que comprueba el código.
@@ -134,6 +141,12 @@ export const createSupabaseStorage = async ({ url, anonKey, code, onStatus = () 
   return {
     mode: "shared",
     photos,
+    /** Cambia la llave del jardín. El otro dispositivo tendrá que escribir la nueva. */
+    async changeCode(newCode) {
+      await flush();
+      await rpc("change_garden_code", { p_new_code: newCode });
+      code = newCode;
+    },
     async listMemories() {
       try {
         await flush();

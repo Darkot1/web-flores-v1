@@ -54,14 +54,23 @@ export const createSettings = ({ store }) => {
     const text = h("p", "field__hint");
     modeBox.replaceChildren(heading, text);
     if (store.mode === "shared") {
-      heading.textContent = "Jardín compartido";
-      text.textContent = "Lo que guarda uno lo ve el otro.";
-      const forget = Object.assign(h("button", "btn btn--ghost", "Olvidar el código en este dispositivo"), { type: "button" });
+      heading.textContent = "La llave del jardín";
+      text.textContent = "Solo quien tiene la llave ve el jardín. Quien entre sin ella verá un jardín que está creciendo.";
+      modeBox.append(renderKeyForm());
+      const row = h("div", "settings__io");
+      const forget = Object.assign(h("button", "btn btn--ghost", "Cerrar el jardín en este dispositivo"), { type: "button" });
       forget.addEventListener("click", () => {
         rememberGardenCode(null);
+        try {
+          localStorage.removeItem("jardin:shared-cache");
+          localStorage.removeItem("jardin:photo-urls");
+        } catch {
+          /* ignorar */
+        }
         window.location.reload();
       });
-      modeBox.append(forget);
+      row.append(forget);
+      modeBox.append(row);
     } else {
       heading.textContent = "Guardado en este dispositivo";
       text.textContent = "Se guarda solo en este dispositivo.";
@@ -89,6 +98,59 @@ export const createSettings = ({ store }) => {
       row.append(exportBtn, importLabel);
       modeBox.append(row);
     }
+  };
+
+  // Cambiar la llave: nueva + repetirla.
+  const renderKeyForm = () => {
+    const keyForm = h("form", "settings__key");
+    keyForm.noValidate = true;
+    const newKey = Object.assign(h("input", "field__input"), { type: "password", autocomplete: "new-password", minLength: 8, maxLength: 200 });
+    const repeat = Object.assign(h("input", "field__input"), { type: "password", autocomplete: "new-password", maxLength: 200 });
+    const show = h("label", "check settings__show");
+    const showInput = Object.assign(document.createElement("input"), { type: "checkbox" });
+    show.append(showInput, h("span", "", "Mostrar"));
+    showInput.addEventListener("change", () => {
+      newKey.type = repeat.type = showInput.checked ? "text" : "password";
+    });
+    const keyError = h("p", "form-error");
+    keyError.setAttribute("role", "alert");
+    keyError.hidden = true;
+    const keyOk = h("p", "settings__ok");
+    keyOk.setAttribute("role", "status");
+    const change = Object.assign(h("button", "btn btn--ghost", "Cambiar la llave"), { type: "submit" });
+    keyForm.append(
+      field("Nueva llave", newKey, "Mínimo 8 letras. Mejor varias palabras, p. ej. luna-de-margaritas-2019."),
+      field("Repítela", repeat),
+      show,
+      keyError,
+      keyOk,
+      change,
+    );
+    keyForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const value = newKey.value.trim();
+      const fail = (message, input = newKey) => {
+        keyError.textContent = message;
+        keyError.hidden = false;
+        keyOk.textContent = "";
+        input.focus();
+      };
+      if (value.length < 8) return fail("La llave necesita al menos 8 letras.");
+      if (value !== repeat.value.trim()) return fail("Las dos no coinciden.", repeat);
+      change.disabled = true;
+      try {
+        await store.changeCode(value);
+        rememberGardenCode(value);
+        newKey.value = repeat.value = "";
+        keyError.hidden = true;
+        keyOk.textContent = "Llave cambiada. En el otro dispositivo habrá que escribir la nueva.";
+      } catch (e) {
+        fail(e.code === "code_taken" ? "Esa llave no se puede usar. Elige otra." : e.code === "code_too_short" ? "La llave necesita al menos 8 letras." : "No se pudo cambiar. Revisa la conexión.");
+      } finally {
+        change.disabled = false;
+      }
+    });
+    return keyForm;
   };
 
   clearStart.addEventListener("click", () => {
@@ -132,15 +194,15 @@ export const createSettings = ({ store }) => {
 export const askGardenCode = ({ invalid = false } = {}) =>
   new Promise((resolve) => {
     const dialog = createDialog({ className: "settings", labelledBy: "code-title" });
-    const title = h("h2", "settings__title", "Entrar a nuestro jardín");
+    const title = h("h2", "settings__title", "Abrir el jardín");
     title.id = "code-title";
-    const text = h("p", "", invalid ? "Ese código no abre el jardín. Revísalo e inténtalo otra vez." : "Escribe el código privado de vuestro jardín para ver lo que habéis plantado los dos.");
+    const text = h("p", "", invalid ? "Esa llave no abre el jardín. Revísala e inténtalo otra vez." : "Escribe la llave del jardín.");
     const form = h("form", "settings__form");
     const input = Object.assign(h("input", "field__input"), { type: "password", autocomplete: "current-password", required: true });
     const label = h("label", "field");
-    label.append(h("span", "field__label", "Código del jardín"), input);
+    label.append(h("span", "field__label", "Llave"), input);
     const enter = Object.assign(h("button", "btn btn--primary", "Entrar"), { type: "submit" });
-    const local = Object.assign(h("button", "btn btn--ghost", "Usar solo en este dispositivo"), { type: "button" });
+    const local = Object.assign(h("button", "btn btn--ghost", "Ahora no"), { type: "button" });
     form.append(label, enter, local);
     dialog.body.append(title, text, form);
     let result = null;

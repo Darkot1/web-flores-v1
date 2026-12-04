@@ -203,6 +203,7 @@ export const createStore = (storage) => {
     },
 
     exportData: storage.exportData?.bind(storage),
+    changeCode: storage.changeCode?.bind(storage),
     importData: storage.importData
       ? async (json) => {
           storage.importData(json);

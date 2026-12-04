@@ -164,28 +164,72 @@ const fillCopy = () => {
   $("[data-closing-body]").textContent = config.closing.body;
 };
 
-const connectStorage = async (statusNode) => {
+const BAD_KEY = "jardin:bad-code";
+
+/** Conecta con el jardín compartido. Devuelve "invalid" si la llave ya no vale, "offline" si no se pudo. */
+const connectStorage = async (statusNode, code) => {
   const onStatus = (status) => {
     statusNode.dataset.status = status;
     statusNode.textContent =
       status === "offline" ? "Sin conexión: lo guardado espera aquí y se sincroniza al volver." : "Jardín compartido · sincronizado";
   };
   if (!isSharedConfigured()) return createStorage();
-  let code = readGardenCode() ?? (await askGardenCode());
-  for (let attempt = 0; attempt < 5 && code; attempt += 1) {
-    try {
-      return await createStorage({ code, onStatus });
-    } catch (error) {
-      if (error.code !== "invalid_code") {
-        showToast("No pude conectar con el jardín compartido. Uso este dispositivo por ahora.", { tone: "error" });
-        return createStorage();
-      }
-      rememberGardenCode(null);
-      code = await askGardenCode({ invalid: true });
-      if (code) rememberGardenCode(code);
-    }
+  try {
+    return await createStorage({ code, onStatus });
+  } catch (error) {
+    return error.code === "invalid_code" ? "invalid" : "offline";
   }
-  return createStorage();
+};
+
+/**
+ * Jardín cerrado: quien entra sin la llave solo ve una margarita creciendo.
+ * No se pinta ni se pide nada privado.
+ */
+const showLocked = () => {
+  document.body.classList.add("is-locked");
+  document.title = "Un jardín";
+  let badKey = false;
+  try {
+    badKey = Boolean(sessionStorage.getItem(BAD_KEY));
+    sessionStorage.removeItem(BAD_KEY);
+  } catch {
+    /* ignorar */
+  }
+  mountIntro({
+    root: $("#inicio"),
+    config: {
+      name: "Está creciendo",
+      intro: {
+        eyebrow: "Un jardín secreto",
+        phrase: "Aquí crece algo bonito.",
+        body: badKey ? "Esa llave ya no abre este jardín." : "Solo dos personas tienen la llave.",
+      },
+    },
+  });
+  const counter = $("[data-hero-counter]");
+  const open = Object.assign(document.createElement("button"), { type: "button", className: "btn btn--ghost hero__key", textContent: "Tengo la llave" });
+  counter.replaceChildren(open);
+  open.addEventListener("click", async () => {
+    let invalid = false;
+    for (;;) {
+      const code = await askGardenCode({ invalid });
+      if (!code) return;
+      try {
+        await createStorage({ code });
+        rememberGardenCode(code);
+        window.location.reload();
+        return;
+      } catch (error) {
+        if (error.code !== "invalid_code") {
+          showToast("No pude conectar. Revisa la conexión.", { tone: "error" });
+          return;
+        }
+        invalid = true;
+      }
+    }
+  });
+  setupTheme();
+  setupMusic();
 };
 
 /** Enlaces viejos (#semilla, #tierra) siguen funcionando. */
@@ -199,6 +243,11 @@ const redirectLegacyHash = () => {
 
 const boot = async () => {
   redirectLegacyHash();
+  const code = isSharedConfigured() ? readGardenCode() : null;
+  if (isSharedConfigured() && !code) {
+    showLocked();
+    return;
+  }
   fillCopy();
   ensureGardenSprite();
   mountIntro({ root: $("#inicio"), config });
@@ -209,7 +258,28 @@ const boot = async () => {
   setupReveal();
 
   const statusNode = $("[data-save-status]");
-  const storage = await connectStorage(statusNode);
+  const storage = await connectStorage(statusNode, code);
+  if (storage === "offline") {
+    // Sin conexión y sin copia: no mostramos nada privado, solo reintentar.
+    document.body.classList.add("is-locked");
+    $("[data-hero-body]").textContent = "No hay conexión. Vuelve a intentarlo en un momento.";
+    const retry = Object.assign(document.createElement("button"), { type: "button", className: "btn btn--ghost hero__key", textContent: "Reintentar" });
+    retry.addEventListener("click", () => window.location.reload());
+    $("[data-hero-counter]").replaceChildren(retry);
+    return;
+  }
+  if (storage === "invalid") {
+    // La llave guardada ya no vale (p. ej. la cambió el otro): se cierra el jardín.
+    rememberGardenCode(null);
+    try {
+      sessionStorage.setItem(BAD_KEY, "1");
+      localStorage.removeItem("jardin:shared-cache");
+    } catch {
+      /* ignorar */
+    }
+    window.location.reload();
+    return;
+  }
   const store = createStore(storage);
   if (store.mode === "local") statusNode.textContent = "Guardado en este dispositivo.";
 

@@ -421,3 +421,23 @@ body {
     radial-gradient(closest-side at 46% 42%, rgb(123 79 191 / 0.55), transparent),
     radial-gradient(closest-side at 60% 58%, rgb(201 182 242 / 0.25), transparent);
 }
+
+/* ───────── Jardín cerrado (sin llave) ───────── */
+body.is-locked .site-nav,
+body.is-locked .skip-link,
+body.is-locked .stem-path,
+body.is-locked main > section:not(#inicio) {
+  display: none;
+}
+
+body.is-locked .act--seed {
+  min-height: 100svh;
+}
+
+body.is-locked .hero {
+  min-height: calc(100svh - 4.5rem);
+}
+
+.hero__key {
+  margin-top: var(--space-2);
+}

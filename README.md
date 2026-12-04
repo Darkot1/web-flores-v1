@@ -69,8 +69,14 @@ También se puede añadir, cambiar o quitar la foto de cualquier recuerdo al edi
 El proyecto Supabase **jardin** ya está montado (tablas, funciones, bucket `fotos` y la función
 Edge `fotos`) y la web apunta a él desde `src/config.js`. Para entrar:
 
-- Abrid la web con el enlace `https://tu-web/#c=TU-CODIGO`. El código se recuerda en cada
-  dispositivo y se borra de la barra de direcciones. Sin el enlace, la web pide el código.
+- **La llave del jardín** (el código) es como una contraseña compartida entre los dos. Abrid la web
+  una vez con `https://tu-web/#c=LA-LLAVE` (o tocad "Tengo la llave" y escribidla). Se recuerda en
+  cada dispositivo y se borra de la barra de direcciones.
+- **Sin la llave** la web solo muestra una margarita y "Está creciendo · Solo dos personas tienen la
+  llave": no se ve el nombre, ni el calendario, ni las fotos, ni las cartas.
+- **Cambiar la llave:** Ajustes del jardín → "La llave del jardín". El otro dispositivo verá el jardín
+  cerrado ("Esa llave ya no abre este jardín") hasta escribir la nueva. "Cerrar el jardín en este
+  dispositivo" olvida la llave y la copia local.
 - La primera vez que un dispositivo entra al jardín compartido, si la nube está vacía, sube solo lo
   que tenía guardado en local (recuerdos, cartas, ajustes y fotos).
 
