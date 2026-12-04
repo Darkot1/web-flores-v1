@@ -79,7 +79,9 @@ export const createMemorySheet = ({ store, onPlanted, onClosed, onOpenPhoto }) =
   const photoInput = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", className: "visually-hidden", tabIndex: -1 });
   photoInput.setAttribute("aria-hidden", "true");
   photoRow.append(photoPreview, photoPick, photoRemove, photoInput);
-  photoField.append(photoRow);
+  const photoNote = h("p", "field__hint", "Al guardar, el recuerdo se queda sin foto. Para borrar los dos, usa «Borrar» en el recuerdo.");
+  photoNote.hidden = true;
+  photoField.append(photoRow, photoNote);
   photoField.hidden = !store.photos.available;
   // undefined = sin cambios; File = foto nueva; null = quitarla
   let photoChange;
@@ -96,6 +98,7 @@ export const createMemorySheet = ({ store, onPlanted, onClosed, onOpenPhoto }) =
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = null;
     photoChange = undefined;
+    photoNote.hidden = true;
     currentPhoto = memory?.photo ?? null;
     setPhotoPreview(currentPhoto ? store.photos.url(currentPhoto.thumb) || "" : null);
     if (currentPhoto && !store.photos.url(currentPhoto.thumb)) {
@@ -110,6 +113,7 @@ export const createMemorySheet = ({ store, onPlanted, onClosed, onOpenPhoto }) =
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = URL.createObjectURL(file);
     photoChange = file;
+    photoNote.hidden = true;
     dirty = true;
     setPhotoPreview(photoUrl);
   });
@@ -117,6 +121,7 @@ export const createMemorySheet = ({ store, onPlanted, onClosed, onOpenPhoto }) =
     photoChange = null;
     dirty = true;
     setPhotoPreview(null);
+    photoNote.hidden = false;
     photoPick.focus();
   });
 

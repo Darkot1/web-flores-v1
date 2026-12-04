@@ -92,8 +92,18 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
   flower.type = "button";
   const edit = h("button", "btn btn--primary", "Editar");
   edit.type = "button";
-  nav.append(prev, next, flower, edit);
-  view.body.append(frame, nav);
+  const del = h("button", "btn btn--quiet photo-view__delete", "Borrar");
+  del.type = "button";
+  nav.append(prev, next, flower, del, edit);
+  const confirm = h("div", "inline-confirm photo-view__confirm");
+  confirm.setAttribute("role", "group");
+  confirm.setAttribute("aria-label", "Confirmar borrado");
+  const confirmText = h("p", "", "¿Borrar esta foto y su recuerdo? Su flor también se irá del jardín.");
+  const confirmNo = Object.assign(h("button", "btn btn--ghost", "No, dejarla"), { type: "button" });
+  const confirmYes = Object.assign(h("button", "btn btn--danger", "Sí, borrar"), { type: "button" });
+  confirm.append(confirmText, confirmNo, confirmYes);
+  confirm.hidden = true;
+  view.body.append(frame, nav, confirm);
 
   let list = [];
   let index = 0;
@@ -113,6 +123,8 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
     img.src = store.photos.url(memory.photo.thumb) ?? "";
     fillPhoto(img, store.photos, memory.photo.path);
     count.textContent = list.length > 1 ? `${index + 1} de ${list.length}` : "";
+    del.setAttribute("aria-label", `Borrar la foto y el recuerdo “${memory.title}”`);
+    hideConfirm();
     prev.hidden = next.hidden = list.length < 2;
     if (view.isOpen) fit();
   };
@@ -138,6 +150,37 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
   };
   window.addEventListener("resize", () => view.isOpen && fit());
 
+  function hideConfirm() {
+    confirm.hidden = true;
+    nav.hidden = false;
+    confirmText.textContent = "¿Borrar esta foto y su recuerdo? Su flor también se irá del jardín.";
+  }
+  del.addEventListener("click", () => {
+    nav.hidden = true;
+    confirm.hidden = false;
+    confirmNo.focus();
+  });
+  confirmNo.addEventListener("click", () => {
+    hideConfirm();
+    del.focus();
+  });
+  confirmYes.addEventListener("click", async () => {
+    const memory = list[index];
+    try {
+      const undo = await store.deleteMemory(memory.id);
+      list = list.filter((m) => m.id !== memory.id);
+      showToast(`Foto borrada: “${memory.title}”`, {
+        action: { label: "Deshacer", onClick: () => undo() },
+      });
+      if (!list.length) view.close();
+      else {
+        show(Math.min(index, list.length - 1));
+        (list.length > 1 ? next : edit).focus();
+      }
+    } catch (e) {
+      confirmText.textContent = `No se pudo borrar. ${e.message}`;
+    }
+  });
   prev.addEventListener("click", () => show(index - 1));
   next.addEventListener("click", () => show(index + 1));
   view.dialog.addEventListener("keydown", (event) => {

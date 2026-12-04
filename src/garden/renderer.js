@@ -636,6 +636,7 @@ export const createGarden = (host, { store, onOpen, onPlantFirst, onChooseStart,
   });
 
   // Tooltip
+  let tipOpenItem = null;
   const showTip = (item, { withOpen = false } = {}) => {
     const entry = nodesById.get(item.id);
     if (!entry) return;
@@ -648,6 +649,7 @@ export const createGarden = (host, { store, onOpen, onPlantFirst, onChooseStart,
     tipOpen.textContent = item.kind === "letter" ? "Leer carta" : item.kind === "cluster" ? "Ver recuerdos" : "Abrir recuerdo";
     tip.hidden = false;
     tipItem = item;
+    tipOpenItem = item;
     const hostRect = host.getBoundingClientRect();
     const r = entry.g.getBoundingClientRect();
     const x = r.left + r.width / 2 - hostRect.left;
@@ -726,13 +728,25 @@ export const createGarden = (host, { store, onOpen, onPlantFirst, onChooseStart,
       open(item);
     }
   });
-  tipOpen.addEventListener("click", () => open(tipItem));
+  // Al tocar el botón de la burbuja, el jardín pierde el foco: que eso no la
+  // cierre antes de que llegue el toque (pasaba en el móvil).
+  let tipPressed = false;
+  tip.addEventListener("pointerdown", () => {
+    tipPressed = true;
+    setTimeout(() => (tipPressed = false), 700);
+  });
+  tipOpen.addEventListener("click", () => {
+    const item = tipItem ?? tipOpenItem;
+    hideTip();
+    open(item);
+  });
   svg.addEventListener("focusin", (e) => {
     if (pointerFocus) return; // el toque gestiona su propio tooltip
     const item = itemFromEvent(e);
     if (item) showTip(item);
   });
   svg.addEventListener("focusout", (e) => {
+    if (tipPressed || tip.contains(e.relatedTarget)) return;
     if (!svg.contains(e.relatedTarget)) hideTip();
   });
   svg.addEventListener("keydown", (e) => {

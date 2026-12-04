@@ -344,8 +344,20 @@
   margin-top: var(--space-3);
 }
 
-.photo-view__nav .btn--primary {
+.photo-view__nav .photo-view__delete {
   margin-left: auto;
+  color: #f3ecf8;
+}
+
+.photo-view__nav[hidden],
+.photo-view__confirm[hidden] {
+  display: none;
+}
+
+.photo-view .photo-view__confirm {
+  margin-top: var(--space-3);
+  background: rgb(243 236 248 / 0.12);
+  color: #f3ecf8;
 }
 
 .photo-view .btn--ghost {
