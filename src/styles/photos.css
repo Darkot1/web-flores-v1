@@ -28,32 +28,60 @@
   display: none;
 }
 
-/* Muro: columnas tipo "masonry", polaroids un poco torcidas. */
+/*
+ * Muro: 3 columnas (2 en el móvil) y solo 2 filas a la vista. El resto se
+ * recorre con scroll vertical dentro del muro, encajando fila a fila.
+ * La altura de las 2 filas la mide JS (--wall-h).
+ */
 .photo-wall {
-  max-width: 1120px;
+  --gap: clamp(0.9rem, 2.6vw, 1.8rem);
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: var(--gap);
+  max-width: min(980px, calc(var(--cols, 3) * 310px));
+  max-height: var(--wall-h, none);
   margin: 0 auto;
-  padding: 0;
+  padding: 14px 12px 18px;
   list-style: none;
-  columns: 2 150px;
-  column-gap: clamp(0.8rem, 2.5vw, 1.6rem);
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scroll-padding-top: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--daisy) 55%, transparent) transparent;
 }
 
-@media (min-width: 700px) {
-  .photo-wall { columns: 3 200px; max-width: min(1120px, calc(var(--count, 4) * 290px)); }
+/* Se difumina abajo mientras queden fotos por ver. */
+.photo-wall.has-more:not(.at-end) {
+  mask-image: linear-gradient(180deg, #000 calc(100% - 70px), transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 70px), transparent);
 }
 
-@media (min-width: 1000px) {
-  .photo-wall { columns: 4 220px; }
+.photo-wall::-webkit-scrollbar {
+  width: 6px;
 }
 
-.photo-wall[style*="--count: 1"] {
-  max-width: 320px;
-  columns: 1;
+.photo-wall::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--daisy) 55%, transparent);
 }
 
 .photo-wall__item {
-  break-inside: avoid;
-  padding: 0.5rem 0.2rem 1.1rem;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.photos-scroll-hint {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+  margin: var(--space-3) 0 0;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.photos-scroll-hint[hidden] {
+  display: none;
 }
 
 .polaroid {
@@ -83,8 +111,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  aspect-ratio: var(--ratio, 4 / 3);
-  max-height: 26rem;
+  aspect-ratio: 1;
   border-radius: 2px;
   background: linear-gradient(110deg, #efe6f7 30%, #f8f2fb 50%, #efe6f7 70%) 0 0 / 300% 100%;
   animation: photo-shimmer 1.4s linear infinite;
@@ -136,10 +163,18 @@
 }
 
 .polaroid__title {
+  overflow: hidden;
   font-family: var(--font-hand);
   font-size: 1.32rem;
-  line-height: 1.05;
-  overflow-wrap: anywhere;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.polaroid__date {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .polaroid__date {
@@ -161,15 +196,6 @@
 }
 
 .photos-empty[hidden] {
-  display: none;
-}
-
-.photos-more {
-  display: flex;
-  margin: var(--space-5) auto 0;
-}
-
-.photos-more[hidden] {
   display: none;
 }
 

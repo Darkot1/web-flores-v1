@@ -305,10 +305,12 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
   const wall = root.querySelector("[data-photos-list]");
   const empty = root.querySelector("[data-photos-empty]");
   const countNode = root.querySelector("[data-photos-count]");
-  const more = root.querySelector("[data-photos-more]");
+  const hint = root.querySelector("[data-photos-hint]");
+  const hintText = root.querySelector("[data-photos-hint-text]");
   const input = root.querySelector("[data-photos-input]");
   const uploadBtn = root.querySelector("[data-photos-upload]");
   let shown = PAGE;
+  let memoriesNow = [];
 
   if (!store.photos.available) {
     uploadBtn.disabled = true;
@@ -341,23 +343,72 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
     btn.append(frame, pin, caption);
     btn.addEventListener("click", () => viewer.open(store.photoMemories(), memory.id, btn));
     li.append(btn);
-    fillResponsive(img, store.photos, memory.photo, "(max-width: 699px) 46vw, (max-width: 999px) 31vw, 270px");
+    fillResponsive(img, store.photos, memory.photo, "(max-width: 699px) 44vw, 300px");
     return li;
   };
 
-  const render = () => {
-    const memories = store.photoMemories();
-    const visible = memories.slice(0, shown);
-    store.photos.prefetch(visible.flatMap((m) => [m.photo.thumb, m.photo.path]));
-    wall.replaceChildren(...visible.map(tile));
-    wall.hidden = !memories.length;
-    // Con pocas fotos, el muro se centra en vez de quedarse a la izquierda.
-    wall.style.setProperty("--count", String(Math.min(visible.length, 4)));
-    empty.hidden = memories.length > 0;
-    more.hidden = memories.length <= shown;
-    more.textContent = `Ver más fotos (${memories.length - shown})`;
-    countNode.textContent = memories.length ? `${memories.length} ${memories.length === 1 ? "foto" : "fotos"}` : "";
+  /** Columnas: 3 (2 en el móvil), o menos si hay pocas fotos, para que queden centradas. */
+  const columns = () => (window.innerWidth < 700 ? 2 : 3);
+
+  /** Alto exacto de 2 filas: el resto queda dentro del scroll. */
+  const sizeWall = () => {
+    const cols = Math.min(columns(), Math.max(1, memoriesNow.length));
+    wall.style.setProperty("--cols", String(cols));
+    const first = wall.firstElementChild;
+    if (!first) return;
+    const styles = getComputedStyle(wall);
+    const gap = parseFloat(styles.rowGap) || 0;
+    const pad = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
+    const rows = Math.ceil(memoriesNow.length / cols);
+    const twoRows = first.offsetHeight * 2 + gap + pad;
+    wall.style.setProperty("--wall-h", rows > 2 ? `${Math.ceil(twoRows)}px` : "none");
+    wall.classList.toggle("has-more", rows > 2);
+    const hidden = memoriesNow.length - cols * 2;
+    hint.hidden = rows <= 2;
+    hintText.textContent = hidden === 1 ? "Desliza para ver 1 foto más" : `Desliza para ver ${hidden} fotos más`;
+    updateEnd();
   };
+  const updateEnd = () => {
+    const end = wall.scrollTop + wall.clientHeight >= wall.scrollHeight - 4;
+    wall.classList.toggle("at-end", end);
+    hint.classList.toggle("is-end", end);
+  };
+
+  /** Añade fotos de PAGE en PAGE al acercarse al final del scroll. */
+  const appendMore = () => {
+    if (shown >= memoriesNow.length) return;
+    const next = memoriesNow.slice(shown, shown + PAGE);
+    shown += next.length;
+    store.photos.prefetch(next.flatMap((m) => [m.photo.thumb, m.photo.path]));
+    wall.append(...next.map(tile));
+  };
+
+  const render = () => {
+    memoriesNow = store.photoMemories();
+    shown = Math.min(Math.max(shown, PAGE), memoriesNow.length);
+    const visible = memoriesNow.slice(0, shown);
+    store.photos.prefetch(visible.flatMap((m) => [m.photo.thumb, m.photo.path]));
+    const scroll = wall.scrollTop;
+    wall.replaceChildren(...visible.map(tile));
+    wall.hidden = !memoriesNow.length;
+    empty.hidden = memoriesNow.length > 0;
+    countNode.textContent = memoriesNow.length ? `${memoriesNow.length} ${memoriesNow.length === 1 ? "foto" : "fotos"}` : "";
+    requestAnimationFrame(() => {
+      sizeWall();
+      wall.scrollTop = scroll;
+    });
+  };
+
+  wall.addEventListener(
+    "scroll",
+    () => {
+      updateEnd();
+      if (wall.scrollTop + wall.clientHeight > wall.scrollHeight - wall.clientHeight) appendMore();
+    },
+    { passive: true },
+  );
+  if ("ResizeObserver" in window) new ResizeObserver(() => sizeWall()).observe(wall);
+  else window.addEventListener("resize", sizeWall);
 
   uploadBtn.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
@@ -368,7 +419,7 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
       store,
       files,
       onDone: (planted, { quiet = false } = {}) => {
-        shown = Math.max(shown, PAGE);
+        wall.scrollTop = 0; // las nuevas salen arriba
         if (quiet || !planted.length) return;
         const last = planted[planted.length - 1];
         showToast(planted.length === 1 ? "Tu foto ya florece en el jardín." : `Tus ${planted.length} fotos ya florecen en el jardín.`, {
@@ -376,12 +427,6 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
         });
       },
     });
-  });
-  more.addEventListener("click", () => {
-    const first = shown;
-    shown += PAGE;
-    render();
-    wall.children[first]?.querySelector("button")?.focus();
   });
 
   store.subscribe((event) => {
