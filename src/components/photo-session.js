@@ -18,6 +18,81 @@ const h = (tag, className, text) => {
 };
 
 const PAGE = 24;
+
+/* ───────── Corazones ───────── */
+
+const HEART = '<svg class="icon heart-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.3s-7.4-4.5-9.2-9C1.5 8 3.5 4.6 7 4.6c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.5 0 5.5 3.4 4.2 6.7-1.8 4.5-9.2 9-9.2 9z" /></svg>';
+
+/** "A los dos les encanta", "A ti te encanta"… ("" si nadie). */
+export const likeText = (store, likes = []) => {
+  if (!likes.length) return "";
+  if (likes.length === 2) return "A los dos les encanta";
+  const me = store.me();
+  if (likes[0] === me) return "A ti te encanta";
+  return `A ${store.settings().authors[likes[0]]} le encanta`;
+};
+
+/** Pregunta (una vez por dispositivo) quién de los dos está usando el jardín. */
+export const askWhoAmI = (store) =>
+  new Promise((resolve) => {
+    const id = `who-title-${++uid}`;
+    const dialog = createDialog({ className: "settings who-am-i", labelledBy: id });
+    const title = h("h2", "settings__title", "¿Quién eres?");
+    title.id = id;
+    const text = h("p", "", "Así tu corazón lleva tu nombre. Solo te lo pregunto una vez en este dispositivo.");
+    const row = h("div", "who-am-i__choices");
+    const { authors } = store.settings();
+    let result = null;
+    for (const who of ["ella", "el"]) {
+      const btn = Object.assign(h("button", "btn btn--ghost who-am-i__choice"), { type: "button" });
+      btn.innerHTML = HEART;
+      btn.append(h("span", "", authors[who]));
+      btn.addEventListener("click", () => {
+        result = who;
+        dialog.close();
+      });
+      row.append(btn);
+    }
+    dialog.body.append(title, text, row);
+    dialog.onClose(() => {
+      setTimeout(() => dialog.dialog.remove(), 300);
+      resolve(result);
+    });
+    dialog.open();
+    setTimeout(() => row.querySelector("button").focus(), 30);
+  });
+
+/** Da o quita tu corazón (y pregunta quién eres la primera vez). */
+const toggleLike = async (store, id, force) => {
+  if (!store.me()) {
+    const who = await askWhoAmI(store);
+    if (!who) return null;
+    store.setMe(who);
+  }
+  try {
+    return await store.toggleLike(id, force);
+  } catch {
+    showToast("No se pudo guardar el corazón. Lo intento cuando vuelva la conexión.", { tone: "error" });
+    return null;
+  }
+};
+
+/** Corazón grande y pétalos que saltan sobre la foto. */
+const burst = (host, x, y) => {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const node = h("span", "heart-burst");
+  node.style.left = `${x}px`;
+  node.style.top = `${y}px`;
+  node.innerHTML = HEART;
+  for (let i = 0; i < 7; i += 1) {
+    const petal = h("span", "heart-burst__petal");
+    petal.style.setProperty("--a", `${(360 / 7) * i + Math.random() * 20}deg`);
+    petal.style.setProperty("--d", `${60 + Math.random() * 40}px`);
+    node.append(petal);
+  }
+  host.append(node);
+  setTimeout(() => node.remove(), 1100);
+};
 const MAX_BATCH = 20;
 let uid = 0;
 
@@ -76,7 +151,9 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
   const notes = h("p", "photo-view__notes");
   const count = h("p", "photo-view__count");
   count.setAttribute("aria-live", "polite");
-  caption.append(title, date, notes, count);
+  const likesLine = h("p", "photo-view__likes");
+  likesLine.setAttribute("aria-live", "polite");
+  caption.append(title, date, likesLine, notes, count);
   frame.append(img, caption);
 
   const nav = h("div", "photo-view__nav");
@@ -94,7 +171,12 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
   edit.type = "button";
   const del = h("button", "btn btn--quiet photo-view__delete", "Borrar");
   del.type = "button";
-  nav.append(prev, next, flower, del, edit);
+  const like = h("button", "btn btn--ghost photo-view__like");
+  like.type = "button";
+  like.innerHTML = HEART;
+  const likeLabel = h("span", "", "Me encanta");
+  like.append(likeLabel);
+  nav.append(prev, next, like, flower, del, edit);
   const confirm = h("div", "inline-confirm photo-view__confirm");
   confirm.setAttribute("role", "group");
   confirm.setAttribute("aria-label", "Confirmar borrado");
@@ -123,6 +205,7 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
     img.src = store.photos.url(memory.photo.thumb) ?? "";
     fillPhoto(img, store.photos, memory.photo.path);
     count.textContent = list.length > 1 ? `${index + 1} de ${list.length}` : "";
+    paintLikes();
     del.setAttribute("aria-label", `Borrar la foto y el recuerdo “${memory.title}”`);
     hideConfirm();
     prev.hidden = next.hidden = list.length < 2;
@@ -149,6 +232,57 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
     }
   };
   window.addEventListener("resize", () => view.isOpen && fit());
+
+  function paintLikes() {
+    const memory = list[index];
+    if (!memory) return;
+    const fresh = store.photoMemories().find((m) => m.id === memory.id) ?? memory;
+    const likes = fresh.likes ?? [];
+    const mine = likes.includes(store.me());
+    like.setAttribute("aria-pressed", String(mine));
+    like.classList.toggle("is-liked", mine);
+    like.setAttribute("aria-label", mine ? `Quitar tu corazón a “${memory.title}”` : `Me encanta “${memory.title}”`);
+    likesLine.textContent = likeText(store, likes);
+    likesLine.hidden = !likes.length;
+  }
+  const likeCurrent = async (force, at) => {
+    const memory = list[index];
+    if (!memory) return;
+    const wasMine = (memory.likes ?? []).includes(store.me());
+    if (at && (force !== true || !wasMine)) burst(frame, at.x, at.y);
+    const liked = await toggleLike(store, memory.id, force);
+    if (liked && !at) {
+      const r = img.getBoundingClientRect();
+      const f = frame.getBoundingClientRect();
+      burst(frame, r.left - f.left + r.width / 2, r.top - f.top + r.height / 2);
+    }
+    paintLikes();
+  };
+  like.addEventListener("click", () => likeCurrent());
+  // Doble toque / doble clic en la foto: corazón (nunca lo quita).
+  const pointIn = (clientX, clientY) => {
+    const f = frame.getBoundingClientRect();
+    return { x: clientX - f.left, y: clientY - f.top };
+  };
+  let lastTap = 0;
+  let lastTouchLike = 0;
+  img.addEventListener("touchend", (e) => {
+    const t = e.changedTouches[0];
+    const now = Date.now();
+    if (now - lastTap < 320) {
+      lastTap = 0;
+      lastTouchLike = now;
+      e.preventDefault();
+      likeCurrent(true, pointIn(t.clientX, t.clientY));
+    } else lastTap = now;
+  });
+  img.addEventListener("dblclick", (e) => {
+    if (Date.now() - lastTouchLike < 800) return;
+    likeCurrent(true, pointIn(e.clientX, e.clientY));
+  });
+  store.subscribe((event) => {
+    if (view.isOpen && (event.type === "likes" || event.type === "load")) paintLikes();
+  });
 
   function hideConfirm() {
     confirm.hidden = true;
@@ -388,9 +522,43 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
     caption.append(h("span", "polaroid__title", memory.title), h("span", "polaroid__date", formatLong(memory.date)));
     btn.append(frame, pin, caption);
     btn.addEventListener("click", () => viewer.open(store.photoMemories(), memory.id, btn));
-    li.append(btn);
+    const wrap = h("div", "polaroid-wrap");
+    const heart = h("button", "polaroid__like");
+    heart.type = "button";
+    heart.innerHTML = HEART;
+    const heartCount = h("span", "polaroid__like-count");
+    heart.append(heartCount);
+    heart.addEventListener("click", async () => {
+      const liked = await toggleLike(store, memory.id);
+      if (liked) {
+        heart.classList.remove("is-pop");
+        void heart.offsetWidth;
+        heart.classList.add("is-pop");
+      }
+    });
+    paintTileLikes(heart, memory);
+    wrap.append(btn, heart);
+    li.append(wrap);
     fillResponsive(img, store.photos, memory.photo, "(max-width: 699px) 44vw, 300px");
     return li;
+  };
+
+  function paintTileLikes(heart, memory) {
+    const likes = memory.likes ?? [];
+    const mine = likes.includes(store.me());
+    heart.classList.toggle("is-liked", likes.length > 0);
+    heart.classList.toggle("is-mine", mine);
+    heart.setAttribute("aria-pressed", String(mine));
+    heart.setAttribute("aria-label", `${mine ? "Quitar tu corazón a" : "Me encanta"} “${memory.title}”${likes.length ? `. ${likeText(store, likes)}` : ""}`);
+    heart.title = likeText(store, likes) || "Me encanta";
+    heart.querySelector(".polaroid__like-count").textContent = likes.length > 1 ? "2" : "";
+  }
+  const paintAllLikes = () => {
+    const byId = new Map(store.photoMemories().map((m) => [m.id, m]));
+    wall.querySelectorAll(".polaroid-wrap").forEach((wrap) => {
+      const memory = byId.get(wrap.querySelector(".polaroid").dataset.id);
+      if (memory) paintTileLikes(wrap.querySelector(".polaroid__like"), memory);
+    });
   };
 
   /** Columnas: 3 (2 en el móvil), o menos si hay pocas fotos, para que queden centradas. */
@@ -477,6 +645,7 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
 
   store.subscribe((event) => {
     if (event.type === "load" || event.type === "memories" || event.type === "settings") render();
+    if (event.type === "likes") paintAllLikes();
   });
   render();
   return { render };

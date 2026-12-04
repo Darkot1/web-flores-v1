@@ -417,7 +417,14 @@ const boot = async () => {
       .catch(() => {});
     const refresh = async () => {
       if (document.visibilityState !== "visible" || document.documentElement.classList.contains("has-modal")) return;
-      if (await store.refresh()) showToast("El jardín creció: hay algo nuevo plantado.");
+      const changed = await store.refresh();
+      if (!changed) return;
+      if (changed.planted) showToast("El jardín creció: hay algo nuevo plantado.");
+      else if (changed.liked.length) {
+        const name = store.settings().authors[changed.other];
+        const m = changed.liked[changed.liked.length - 1];
+        showToast(changed.liked.length === 1 ? `A ${name} le encantó “${m.title}” ♥` : `A ${name} le encantaron ${changed.liked.length} fotos ♥`);
+      }
     };
     document.addEventListener("visibilitychange", refresh);
     setInterval(refresh, 30_000);

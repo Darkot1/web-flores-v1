@@ -26,6 +26,7 @@ create table if not exists public.memories (
   is_milestone boolean not null default false,
   spot jsonb, -- sitio elegido a mano en el jardín ({x, y} en fracciones), opcional
   photo jsonb, -- foto del recuerdo ({path, thumb, w, h}) en el bucket privado "fotos", opcional
+  likes text[] not null default '{}' check (likes <@ array['el', 'ella']::text[]), -- corazones: quién de los dos
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -33,6 +34,7 @@ create table if not exists public.memories (
 -- Si ya tenías la tabla creada de una versión anterior:
 alter table public.memories add column if not exists spot jsonb;
 alter table public.memories add column if not exists photo jsonb;
+alter table public.memories add column if not exists likes text[] not null default '{}';
 
 create table if not exists public.letters (
   id text primary key,
@@ -85,11 +87,13 @@ returns setof public.memories language sql security definer set search_path = pu
   select * from public.memories where garden_id = public._garden_id(p_code) order by date, created_at;
 $$;
 
+-- Los corazones se cambian solo con set_like (atómico: los dos pueden darlos a la vez).
+-- save_memory los conserva al editar y los restaura al deshacer un borrado.
 create or replace function public.save_memory(p_code text, p_memory jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 declare gid uuid := public._garden_id(p_code);
 begin
-  insert into public.memories (id, garden_id, date, title, notes, author, is_milestone, spot, photo, created_at)
+  insert into public.memories (id, garden_id, date, title, notes, author, is_milestone, spot, photo, likes, created_at)
   values (
     p_memory->>'id', gid, (p_memory->>'date')::date, p_memory->>'title',
     coalesce(p_memory->>'notes', ''), nullif(p_memory->>'author', ''),
@@ -97,6 +101,9 @@ begin
     case when jsonb_typeof(p_memory->'spot') = 'object' then p_memory->'spot' else null end,
     case when jsonb_typeof(p_memory->'photo') = 'object'
           and p_memory->'photo'->>'path' like gid::text || '/%' then p_memory->'photo' else null end,
+    coalesce((select array_agg(distinct v) from jsonb_array_elements_text(
+      case when jsonb_typeof(p_memory->'likes') = 'array' then p_memory->'likes' else '[]'::jsonb end) v
+      where v in ('el', 'ella')), '{}'),
     coalesce((p_memory->>'created_at')::timestamptz, now())
   )
   on conflict (id) do update set
@@ -104,6 +111,21 @@ begin
     author = excluded.author, is_milestone = excluded.is_milestone, spot = excluded.spot,
     photo = excluded.photo, updated_at = now()
   where public.memories.garden_id = gid;
+end $$;
+
+create or replace function public.set_like(p_code text, p_id text, p_who text, p_liked boolean)
+returns text[] language plpgsql security definer set search_path = public as $$
+declare gid uuid := public._garden_id(p_code);
+declare result text[];
+begin
+  if p_who not in ('el', 'ella') then raise exception 'invalid_who'; end if;
+  update public.memories
+     set likes = case when p_liked
+                      then (select array_agg(distinct v order by v) from unnest(array_append(likes, p_who)) v)
+                      else array_remove(likes, p_who) end
+   where id = p_id and garden_id = gid
+  returning likes into result;
+  return coalesce(result, '{}');
 end $$;
 
 create or replace function public.delete_memory(p_code text, p_id text)
@@ -170,13 +192,13 @@ revoke execute on function
   public.garden_check(text), public.list_memories(text), public.save_memory(text, jsonb),
   public.delete_memory(text, text), public.list_letters(text), public.save_letter(text, jsonb),
   public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb),
-  public.change_garden_code(text, text)
+  public.change_garden_code(text, text), public.set_like(text, text, text, boolean)
 from public, authenticated;
 grant execute on function
   public.garden_check(text), public.list_memories(text), public.save_memory(text, jsonb),
   public.delete_memory(text, text), public.list_letters(text), public.save_letter(text, jsonb),
   public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb),
-  public.change_garden_code(text, text)
+  public.change_garden_code(text, text), public.set_like(text, text, text, boolean)
 to anon;
 
 -- Fotos: bucket privado. Nadie lo lee ni escribe con la anon key; la función

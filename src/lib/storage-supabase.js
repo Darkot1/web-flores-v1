@@ -14,8 +14,8 @@ import { createClient } from "@supabase/supabase-js";
 const CACHE_KEY = "jardin:shared-cache";
 const QUEUE_KEY = "jardin:shared-queue";
 
-const toMemoryRow = (m) => ({ id: m.id, date: m.date, title: m.title, notes: m.notes ?? "", author: m.author, is_milestone: Boolean(m.isMilestone), spot: m.spot ?? null, photo: m.photo ?? null, created_at: m.createdAt });
-const fromMemoryRow = (r) => ({ id: r.id, date: r.date, title: r.title, notes: r.notes ?? "", author: r.author, isMilestone: r.is_milestone, spot: r.spot ?? null, photo: r.photo ?? null, createdAt: r.created_at });
+const toMemoryRow = (m) => ({ id: m.id, date: m.date, title: m.title, notes: m.notes ?? "", author: m.author, is_milestone: Boolean(m.isMilestone), spot: m.spot ?? null, photo: m.photo ?? null, likes: m.likes ?? [], created_at: m.createdAt });
+const fromMemoryRow = (r) => ({ id: r.id, date: r.date, title: r.title, notes: r.notes ?? "", author: r.author, isMilestone: r.is_milestone, spot: r.spot ?? null, photo: r.photo ?? null, likes: r.likes ?? [], createdAt: r.created_at });
 const toLetterRow = (l) => ({
   id: l.id, date: l.date, title: l.title, from_author: l.from, to_author: l.to, intro: l.intro ?? "",
   body: l.body, signature: l.signature, flower: l.flower, seal_color: l.sealColor, created_at: l.createdAt,
@@ -167,6 +167,18 @@ export const createSupabaseStorage = async ({ url, anonKey, code: initialCode, o
       save(CACHE_KEY, cache);
       await write(`m:${memory.id}`, "save_memory", { p_memory: toMemoryRow(memory) });
       return memory;
+    },
+    /** Corazón de uno de los dos (atómico en el servidor). */
+    async setLike(id, who, liked) {
+      const memory = cache.memories.find((m) => m.id === id);
+      if (memory) {
+        const likes = new Set(memory.likes ?? []);
+        if (liked) likes.add(who);
+        else likes.delete(who);
+        memory.likes = [...likes].sort();
+        save(CACHE_KEY, cache);
+      }
+      await write(`like:${id}:${who}`, "set_like", { p_id: id, p_who: who, p_liked: liked });
     },
     async deleteMemory(id) {
       cache.memories = cache.memories.filter((m) => m.id !== id);

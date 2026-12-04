@@ -572,3 +572,22 @@ textarea.composer__body {
 .settings__ok:empty {
   display: none;
 }
+
+.settings__who {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+
+.settings__who-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.settings__who-row .btn[aria-pressed="true"] {
+  border-color: var(--daisy);
+  background: var(--lavender-soft);
+  color: var(--plum);
+  font-weight: 700;
+}

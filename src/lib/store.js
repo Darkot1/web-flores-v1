@@ -121,10 +121,54 @@ export const createStore = (storage) => {
       emit({ type: "load" });
     },
 
+    /**
+     * Trae lo que cambió el otro. Devuelve false si nada cambió, o
+     * { planted, liked: [recuerdos que el otro acaba de marcar con corazón] }.
+     */
     async refresh() {
-      const before = JSON.stringify([state.memories, state.userLetters, state.settings]);
+      const withoutLikes = () => JSON.stringify([state.memories.map(({ likes, ...m }) => m), state.userLetters, state.settings]);
+      const before = withoutLikes();
+      const likesBefore = new Map(state.memories.map((m) => [m.id, m.likes ?? []]));
+      const all = JSON.stringify([state.memories, state.userLetters, state.settings]);
       await api.load().catch(() => {});
-      return before !== JSON.stringify([state.memories, state.userLetters, state.settings]);
+      if (all === JSON.stringify([state.memories, state.userLetters, state.settings])) return false;
+      const other = api.me() === "el" ? "ella" : api.me() === "ella" ? "el" : null;
+      const liked = other ? state.memories.filter((m) => m.likes?.includes(other) && !likesBefore.get(m.id)?.includes(other)) : [];
+      return { planted: before !== withoutLikes(), liked, other };
+    },
+
+    /** Quién usa este dispositivo ("el" | "ella" | null): para los corazones. */
+    me() {
+      try {
+        const who = localStorage.getItem("jardin:yo");
+        return who === "el" || who === "ella" ? who : null;
+      } catch {
+        return null;
+      }
+    },
+    setMe(who) {
+      try {
+        if (who === "el" || who === "ella") localStorage.setItem("jardin:yo", who);
+        else localStorage.removeItem("jardin:yo");
+      } catch {
+        /* ignorar */
+      }
+      emit({ type: "likes" });
+    },
+
+    /** Da o quita el corazón de quien usa este dispositivo. Devuelve si quedó marcado. */
+    async toggleLike(id, force) {
+      const who = api.me();
+      const memory = state.memories.find((m) => m.id === id);
+      if (!who || !memory) return false;
+      const liked = force ?? !(memory.likes ?? []).includes(who);
+      const likes = new Set(memory.likes ?? []);
+      if (liked) likes.add(who);
+      else likes.delete(who);
+      memory.likes = [...likes].sort();
+      emit({ type: "likes", id });
+      await guard(() => storage.setLike(id, who, liked));
+      return liked;
     },
 
     async saveMemory(input) {
@@ -138,6 +182,7 @@ export const createStore = (storage) => {
         isMilestone: Boolean(input.isMilestone),
         spot: input.spot ?? existing?.spot ?? null,
         photo: cleanPhoto(input.photo !== undefined ? input.photo : existing?.photo),
+        likes: existing?.likes ?? [],
         createdAt: existing?.createdAt ?? new Date().toISOString(),
       };
       await guard(() => storage.saveMemory(memory));

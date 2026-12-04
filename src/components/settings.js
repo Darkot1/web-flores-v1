@@ -57,7 +57,7 @@ export const createSettings = ({ store }) => {
     if (store.mode === "shared") {
       heading.textContent = "La llave del jardín";
       text.textContent = "Solo quien tiene la llave ve el jardín. Quien entre sin ella verá un jardín que está creciendo.";
-      modeBox.append(renderKeyForm());
+      modeBox.append(renderWho(), renderKeyForm());
       const row = h("div", "settings__io");
       const forget = Object.assign(h("button", "btn btn--ghost", "Cerrar el jardín en este dispositivo"), { type: "button" });
       forget.addEventListener("click", () => {
@@ -99,6 +99,27 @@ export const createSettings = ({ store }) => {
       row.append(exportBtn, importLabel);
       modeBox.append(row);
     }
+  };
+
+  // Quién usa este dispositivo: sus corazones en las fotos llevan su nombre.
+  const renderWho = () => {
+    const box = h("div", "settings__who");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "En este dispositivo soy");
+    box.append(h("span", "field__label", "En este dispositivo soy"));
+    const row = h("div", "settings__who-row");
+    const { authors } = store.settings();
+    for (const who of ["ella", "el"]) {
+      const btn = Object.assign(h("button", "btn btn--ghost", authors[who]), { type: "button" });
+      btn.setAttribute("aria-pressed", String(store.me() === who));
+      btn.addEventListener("click", () => {
+        store.setMe(who);
+        row.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      });
+      row.append(btn);
+    }
+    box.append(row, h("span", "field__hint", "Tus corazones en las fotos llevan tu nombre."));
+    return box;
   };
 
   // Cambiar la llave: nueva + repetirla.

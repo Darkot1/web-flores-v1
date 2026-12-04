@@ -61,6 +61,15 @@ export const createLocalStorage = () => {
       write();
       return memory;
     },
+    async setLike(id, who, liked) {
+      const memory = state.memories.find((m) => m.id === id);
+      if (!memory) return;
+      const likes = new Set(memory.likes ?? []);
+      if (liked) likes.add(who);
+      else likes.delete(who);
+      memory.likes = [...likes].sort();
+      write();
+    },
     async deleteMemory(id) {
       state.memories = state.memories.filter((m) => m.id !== id);
       write();

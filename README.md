@@ -57,6 +57,12 @@ cambiar. Las fotos se reducen en el navegador antes de subirse: WebP (JPEG si el
 generar WebP), 2048 px la grande y 900 px la miniatura. El muro elige sola la versión según la pantalla.
 También se puede añadir, cambiar o quitar la foto de cualquier recuerdo al editarlo.
 
+**Corazones:** cada uno puede darle "me encanta" a una foto (el corazón de la polaroid, el botón
+"Me encanta" del visor o doble toque sobre la foto). La primera vez se pregunta "¿Quién eres?" y se
+recuerda en ese dispositivo (se cambia en Ajustes → "En este dispositivo soy"). Se ve quién lo dio
+("A los dos les encanta") y, si el otro da un corazón, aparece un aviso. Se guardan en la columna
+`likes` y se cambian con la función atómica `set_like`.
+
 **Sembrar en un sitio del jardín:** toca la tierra y elige "Sembrar un recuerdo aquí". El recuerdo crece justo en ese punto, que queda guardado. Lo que se siembra desde el calendario se coloca solo a lo largo del camino según su fecha.
 
 ## Guardado: modo local y modo compartido

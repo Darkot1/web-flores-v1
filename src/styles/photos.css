@@ -143,14 +143,91 @@
   color: var(--plum);
   text-align: left;
   cursor: zoom-in;
-  transform: rotate(var(--tilt, 0deg));
-  transition: transform var(--dur-base) var(--ease-organic), box-shadow var(--dur-base);
+  transition: box-shadow var(--dur-base);
 }
 
-.polaroid:hover,
-.polaroid:focus-visible {
+/* La polaroid y su corazón giran juntos. */
+.polaroid-wrap {
+  position: relative;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform var(--dur-base) var(--ease-organic);
+}
+
+.polaroid-wrap:hover,
+.polaroid-wrap:focus-within {
   transform: rotate(0deg) translateY(-4px) scale(1.02);
+}
+
+.polaroid-wrap:hover .polaroid,
+.polaroid:focus-visible {
   box-shadow: 0 2px 4px rgb(62 31 79 / 0.14), 0 22px 40px -16px rgb(62 31 79 / 0.5);
+}
+
+/* Corazón de la polaroid: abajo a la derecha, junto al título. */
+.polaroid__like {
+  position: absolute;
+  right: 0.2rem;
+  bottom: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #b9a7c4;
+  cursor: pointer;
+  transition: color 200ms, transform 200ms var(--ease-organic);
+}
+
+.polaroid__like .heart-icon {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.polaroid__like:hover {
+  color: #d9567a;
+  transform: scale(1.1);
+}
+
+.polaroid__like.is-liked {
+  color: #d9567a;
+}
+
+.polaroid__like .heart-icon path {
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  transition: fill 200ms;
+}
+
+.polaroid__like.is-liked .heart-icon path {
+  fill: currentColor;
+}
+
+.polaroid__like-count {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: translate(-50%, -58%);
+  pointer-events: none;
+}
+
+.polaroid__like.is-pop {
+  animation: heart-pop 450ms var(--ease-organic);
+}
+
+@keyframes heart-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.45); }
+  65% { transform: scale(0.92); }
+  100% { transform: scale(1); }
 }
 
 .polaroid__frame {
@@ -205,7 +282,7 @@
 .polaroid__caption {
   display: grid;
   gap: 0.1rem;
-  padding-inline: 0.15rem;
+  padding-inline: 0.15rem 2.4rem;
 }
 
 .polaroid__title {
@@ -250,7 +327,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .polaroid { transition: none; }
+  .polaroid, .polaroid-wrap { transition: none; }
+  .polaroid__like.is-pop { animation: none; }
   .polaroid__frame { animation: none; }
 }
 
@@ -326,6 +404,124 @@
   margin: 0;
   color: #cfc2da;
   font-size: var(--step--1);
+}
+
+.photo-view__likes {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: #f4a7bd;
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.photo-view__likes::before {
+  content: "♥";
+}
+
+.photo-view__likes[hidden] {
+  display: none;
+}
+
+.photo-view__like .heart-icon path {
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.photo-view .photo-view__like.is-liked {
+  border-color: #f4a7bd;
+  color: #f4a7bd;
+}
+
+.photo-view__like.is-liked .heart-icon path {
+  fill: currentColor;
+}
+
+.photo-view__figure {
+  position: relative;
+}
+
+.photo-view__img {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Corazón que salta al dar doble toque. */
+.heart-burst {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  color: #ff6f96;
+  pointer-events: none;
+}
+
+.heart-burst > .heart-icon {
+  position: absolute;
+  width: 6rem;
+  height: 6rem;
+  margin: -3rem 0 0 -3rem;
+  max-width: none;
+  filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.35));
+  animation: heart-burst 1s var(--ease-organic) forwards;
+}
+
+.heart-burst > .heart-icon path {
+  fill: currentColor;
+}
+
+.heart-burst__petal {
+  position: absolute;
+  width: 12px;
+  height: 18px;
+  margin: -9px 0 0 -6px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: #fde9f0;
+  box-shadow: inset 0 -4px 6px #f4a7bd;
+  animation: petal-fly 900ms ease-out forwards;
+}
+
+@keyframes heart-burst {
+  0% { opacity: 0; transform: scale(0.2); }
+  25% { opacity: 1; transform: scale(1.15); }
+  45% { transform: scale(0.95); }
+  70% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.1) translateY(-20px); }
+}
+
+@keyframes petal-fly {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(0.4); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(1) rotate(120deg); }
+}
+
+/* ¿Quién eres? */
+.who-am-i__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.who-am-i__choice {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  min-height: 6.5rem;
+  font-size: var(--step-1);
+}
+
+.who-am-i__choice .heart-icon {
+  width: 1.8rem;
+  height: 1.8rem;
+  color: #d9567a;
+}
+
+.who-am-i__choice .heart-icon path {
+  fill: currentColor;
 }
 
 .photo-view__count:empty {
