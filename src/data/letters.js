@@ -1,30 +1,13 @@
 /**
- * Cartas iniciales. Se muestran siempre (no se pueden borrar desde la app).
- * Las cartas nuevas que se escriban desde la web se guardan aparte (storage).
+ * Cartas iniciales incluidas en el código de la web.
  *
- * Formato: { id, title, date, from, to, intro, body: [párrafos], signature,
- *            flower: { color, petals }, sealColor }
- * - from / to: "el" | "ella" (los nombres se toman de Ajustes).
- * - flower.color: "morada" | "lavanda" | "blanca" | "dorada" | "ciruela"
- * - flower.petals: 13 | 16 | 21 (pétalos de su margarita)
- * - flower.rain: pétalos que caen al abrirla: "morados" | "lavanda" | "dorados" | "blancos" | "mezcla" | "ninguno"
- * - date: "YYYY-MM-DD". Si la dejas en null se usa la fecha de inicio del jardín.
+ * Vacío a propósito: todo lo que va aquí lo puede leer cualquiera que abra la
+ * web e inspeccione sus archivos. Las cartas privadas viven en Supabase
+ * (tabla letters, con initial = true para que no se puedan borrar desde la app
+ * y follows_start = true para que su fecha sea la fecha de inicio).
+ *
+ * Solo para el modo local sin Supabase, puedes añadir aquí cartas con el formato:
+ *   { id, title, date: "YYYY-MM-DD" | null, from: "el" | "ella", to, intro,
+ *     body: [párrafos], signature, flower: { color, petals, rain }, sealColor, initial: true }
  */
-export const initialLetters = [
-  {
-    id: "carta-margaritas-moradas",
-    title: "Para ti",
-    date: null,
-    from: "el",
-    to: "ella",
-    intro: "Quería decirte algo...",
-    body: [
-      "[carta privada]",
-      "[carta privada]",
-    ],
-    signature: "Con todo mi cariño",
-    flower: { color: "morada", petals: 21, rain: "morados" },
-    sealColor: "ciruela",
-    initial: true,
-  },
-];
+export const initialLetters = [];

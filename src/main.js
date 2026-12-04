@@ -395,7 +395,9 @@ const boot = async () => {
   // Contadores
   const heroCounter = $("[data-hero-counter]");
   const soulCounters = $("[data-soul-counters]");
+  const heroName = $("[data-hero-name]");
   const renderCounters = () => {
+    heroName.textContent = store.settings().name || config.title;
     renderHeroCounter(heroCounter, store, { onChooseStart: (e) => openSettings(e?.currentTarget), notStartedText: config.intro.notStarted });
     renderGardenCounters(soulCounters, store);
   };

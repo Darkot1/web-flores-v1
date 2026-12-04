@@ -12,7 +12,7 @@ export const mountIntro = ({ root, config }) => {
   const copyNodes = root.querySelectorAll("[data-hero-reveal]");
   const skip = root.querySelector("[data-hero-skip]");
   root.querySelector("[data-hero-eyebrow]").textContent = config.intro.eyebrow;
-  root.querySelector("[data-hero-name]").textContent = config.name;
+  root.querySelector("[data-hero-name]").textContent = config.name ?? "";
   root.querySelector("[data-hero-phrase]").textContent = config.intro.phrase;
   root.querySelector("[data-hero-body]").textContent = config.intro.body;
 

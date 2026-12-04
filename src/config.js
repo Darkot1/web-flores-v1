@@ -10,7 +10,11 @@
 export const config = {
   /** Nombre de la página (pestaña del navegador y marca de la barra). */
   title: "Nuestro jardín",
-  name: "[nombre]",
+  /**
+   * Nombre de la portada. Con el jardín compartido vive en Supabase (Ajustes del
+   * jardín → "Su nombre") para que no quede escrito en el código de la web.
+   */
+  name: "",
   relationshipStart: null,
   authors: {
     el: "Él",

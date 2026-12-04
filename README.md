@@ -29,7 +29,7 @@ Todo lo editable está en `src/config.js`:
 
 | Qué | Dónde |
 | --- | --- |
-| Nombre | `config.name` |
+| Nombre de la portada | **Ajustes del jardín → "Su nombre"** (se guarda en Supabase, no en el código) |
 | Fecha de inicio | `config.relationshipStart` (`"YYYY-MM-DD"` o `null`). También se puede elegir desde la app en **Ajustes del jardín**, y eso tiene prioridad. Con `null` la web muestra "aún no empieza". |
 | Nombres de él y ella | `config.authors` (por defecto "Él"/"Ella"). Se cambian desde la app en **Ajustes del jardín**. |
 | Frases | `config.intro`, `config.memories`, `config.letters`, `config.closing`, `config.signature` |
@@ -37,8 +37,10 @@ Todo lo editable está en `src/config.js`:
 | Maduración | `config.growth` (días para brote → capullo → flor abierta → flor plena) |
 | Música | `config.music.src`: `null` usa la nana del jardín; para vuestra canción copia el archivo a `public/musica/` y pon `"/musica/nombre.mp3"` |
 
-**Cartas iniciales:** `src/data/letters.js`. La carta de las margaritas moradas es la primera.
-Añade objetos al array con el mismo formato (`from`/`to` son `"el"` o `"ella"`).
+**Cartas iniciales:** viven en Supabase (tabla `letters` con `initial = true`), así que solo se ven
+con la llave. La carta de las margaritas moradas ya está ahí; su fecha sigue a la fecha de inicio y no
+se puede borrar desde la web. `src/data/letters.js` queda vacío a propósito: lo que se escribe ahí lo
+puede leer cualquiera que inspeccione la web.
 
 **Hitos** (salen solos de la fecha de inicio):
 - **El árbol del primer día:** dos troncos que se entrelazan hasta formar una sola copa de cerezo (sakura) morado. Preside la cabecera del camino y crece con los años: primero dos brotes enroscados, luego un árbol joven y al final un árbol pleno con un columpio.

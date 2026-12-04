@@ -27,6 +27,7 @@ export const createSettings = ({ store }) => {
     if (hint) wrap.append(h("span", "field__hint", hint));
     return wrap;
   };
+  const nameInput = Object.assign(h("input", "field__input"), { type: "text", maxLength: 60, autocomplete: "off" });
   const startInput = Object.assign(h("input", "field__input"), { type: "date" });
   const elInput = Object.assign(h("input", "field__input"), { type: "text", maxLength: 40, autocomplete: "off" });
   const ellaInput = Object.assign(h("input", "field__input"), { type: "text", maxLength: 40, autocomplete: "off" });
@@ -41,7 +42,7 @@ export const createSettings = ({ store }) => {
   error.setAttribute("role", "alert");
   error.hidden = true;
   const save = Object.assign(h("button", "btn btn--primary", "Guardar ajustes"), { type: "submit" });
-  form.append(startRow, names, error, save);
+  form.append(field("Su nombre (el de la portada)", nameInput), startRow, names, error, save);
 
   const modeBox = h("section", "settings__mode");
   modeBox.setAttribute("aria-labelledby", "settings-mode-title");
@@ -167,7 +168,7 @@ export const createSettings = ({ store }) => {
       return;
     }
     try {
-      await store.saveSettings({ start: start || null, authors: { el: elInput.value.trim(), ella: ellaInput.value.trim() } });
+      await store.saveSettings({ name: nameInput.value.trim(), start: start || null, authors: { el: elInput.value.trim(), ella: ellaInput.value.trim() } });
       dialog.close();
       showToast(start ? "Listo. El jardín ya sabe cuándo empezó todo." : "Ajustes guardados.");
     } catch (e) {
@@ -179,6 +180,7 @@ export const createSettings = ({ store }) => {
   return {
     open(opener, { focus = "start" } = {}) {
       const s = store.settings();
+      nameInput.value = s.name;
       startInput.value = s.start ?? "";
       elInput.value = s.authors.el;
       ellaInput.value = s.authors.ella;

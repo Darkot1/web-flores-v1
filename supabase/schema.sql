@@ -46,9 +46,13 @@ create table if not exists public.letters (
   signature text not null default '',
   flower jsonb not null default '{}'::jsonb,
   seal_color text,
+  initial boolean not null default false,       -- carta inicial: no se borra desde la web
+  follows_start boolean not null default false, -- su fecha es la fecha de inicio del jardín
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.letters add column if not exists initial boolean not null default false;
+alter table public.letters add column if not exists follows_start boolean not null default false;
 
 create index if not exists memories_garden_date on public.memories (garden_id, date);
 create index if not exists letters_garden_date on public.letters (garden_id, date);
@@ -129,12 +133,12 @@ begin
     to_author = excluded.to_author, intro = excluded.intro, body = excluded.body,
     signature = excluded.signature, flower = excluded.flower, seal_color = excluded.seal_color,
     updated_at = now()
-  where public.letters.garden_id = gid;
+  where public.letters.garden_id = gid and not public.letters.initial;
 end $$;
 
 create or replace function public.delete_letter(p_code text, p_id text)
 returns void language sql security definer set search_path = public as $$
-  delete from public.letters where id = p_id and garden_id = public._garden_id(p_code);
+  delete from public.letters where id = p_id and garden_id = public._garden_id(p_code) and not initial;
 $$;
 
 create or replace function public.get_settings(p_code text)
@@ -180,6 +184,14 @@ to anon;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('fotos', 'fotos', false, 6291456, array['image/jpeg', 'image/webp'])
 on conflict (id) do nothing;
+
+-- Cartas iniciales privadas y nombre de la portada (no van en el código de la web):
+-- insert into public.letters (id, garden_id, date, title, from_author, to_author, intro, body,
+--   signature, flower, seal_color, initial, follows_start, created_at)
+-- values ('carta-1', 'ID-DEL-JARDIN', current_date, 'Para ti', 'el', 'ella', 'Intro…',
+--   '["Párrafo 1", "Párrafo 2"]', 'Firma', '{"color":"morada","petals":21,"rain":"morados"}',
+--   'ciruela', true, true, '2000-01-01');
+-- update public.gardens set settings = settings || '{"name": "Su nombre"}' where id = 'ID-DEL-JARDIN';
 
 -- Crea vuestro jardín (cambia el código por uno largo y privado):
 -- insert into public.gardens (code_hash)

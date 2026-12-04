@@ -23,6 +23,7 @@ const toLetterRow = (l) => ({
 const fromLetterRow = (r) => ({
   id: r.id, date: r.date, title: r.title, from: r.from_author, to: r.to_author, intro: r.intro,
   body: r.body, signature: r.signature, flower: r.flower, sealColor: r.seal_color, createdAt: r.created_at,
+  initial: Boolean(r.initial), followsStart: Boolean(r.follows_start),
 });
 
 const load = (key, fallback) => {

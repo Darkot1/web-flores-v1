@@ -48,6 +48,8 @@ export const createStore = (storage) => {
     const s = state.settings;
     return {
       start: isDateKey(s.start) ? s.start : config.relationshipStart,
+      // El nombre vive en los ajustes del jardín (en Supabase), no en el código.
+      name: (typeof s.name === "string" && s.name.trim()) || config.name || "",
       authors: {
         el: s.authors?.el?.trim() || config.authors.el,
         ella: s.authors?.ella?.trim() || config.authors.ella,
@@ -58,7 +60,9 @@ export const createStore = (storage) => {
   const letters = () => {
     const start = settings().start;
     const base = initialLetters.map((l) => ({ ...l, date: l.date ?? start ?? todayKey() }));
-    return [...base, ...state.userLetters].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    // Cartas iniciales guardadas en el jardín: su fecha sigue a la fecha de inicio.
+    const saved = state.userLetters.map((l) => (l.followsStart && start ? { ...l, date: start } : l));
+    return [...base, ...saved].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   };
 
   const guard = async (fn) => {
@@ -184,7 +188,7 @@ export const createStore = (storage) => {
 
     async deleteLetter(id) {
       const letter = state.userLetters.find((l) => l.id === id);
-      if (!letter) return () => {};
+      if (!letter || letter.initial) return () => {};
       await guard(() => storage.deleteLetter(id));
       state.userLetters = state.userLetters.filter((l) => l.id !== id);
       emit({ type: "letters", removedId: id });
