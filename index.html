@@ -170,12 +170,20 @@
           <input class="visually-hidden" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true" data-photos-input />
         </div>
 
-        <ul class="photo-wall" role="list" aria-label="Fotos" data-photos-list hidden></ul>
+        <div class="photo-shelf" data-photos-shelf>
+          <button class="photo-shelf__nav photo-shelf__nav--prev" type="button" aria-label="Fotos anteriores" data-photos-prev>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <ul class="photo-wall" role="list" aria-label="Fotos" data-photos-list hidden></ul>
+          <button class="photo-shelf__nav photo-shelf__nav--next" type="button" aria-label="Más fotos" data-photos-next>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+        </div>
         <div class="photos-empty" data-photos-empty>
           <p>Aún no hay fotos. Sube la primera y verás brotar su flor.</p>
         </div>
         <p class="photos-scroll-hint" data-photos-hint hidden>
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <span data-photos-hint-text>Desliza para ver más fotos</span>
         </p>
       </section>

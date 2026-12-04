@@ -307,6 +307,9 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
   const countNode = root.querySelector("[data-photos-count]");
   const hint = root.querySelector("[data-photos-hint]");
   const hintText = root.querySelector("[data-photos-hint-text]");
+  const shelf = root.querySelector("[data-photos-shelf]");
+  const prevBtn = root.querySelector("[data-photos-prev]");
+  const nextBtn = root.querySelector("[data-photos-next]");
   const input = root.querySelector("[data-photos-input]");
   const uploadBtn = root.querySelector("[data-photos-upload]");
   let shown = PAGE;
@@ -350,29 +353,30 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
   /** Columnas: 3 (2 en el móvil), o menos si hay pocas fotos, para que queden centradas. */
   const columns = () => (window.innerWidth < 700 ? 2 : 3);
 
-  /** Alto exacto de 2 filas: el resto queda dentro del scroll. */
+  /** 2 filas × cols columnas a la vista; el resto sigue a la derecha. */
   const sizeWall = () => {
-    const cols = Math.min(columns(), Math.max(1, memoriesNow.length));
+    const n = memoriesNow.length;
+    const cols = Math.min(columns(), Math.max(1, n));
     wall.style.setProperty("--cols", String(cols));
-    const first = wall.firstElementChild;
-    if (!first) return;
-    const styles = getComputedStyle(wall);
-    const gap = parseFloat(styles.rowGap) || 0;
-    const pad = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
-    const rows = Math.ceil(memoriesNow.length / cols);
-    const twoRows = first.offsetHeight * 2 + gap + pad;
-    wall.style.setProperty("--wall-h", rows > 2 ? `${Math.ceil(twoRows)}px` : "none");
-    wall.classList.toggle("has-more", rows > 2);
-    const hidden = memoriesNow.length - cols * 2;
-    hint.hidden = rows <= 2;
-    hintText.textContent = hidden === 1 ? "Desliza para ver 1 foto más" : `Desliza para ver ${hidden} fotos más`;
+    wall.style.setProperty("--rows", n > cols ? "2" : "1");
+    const more = n - cols * 2;
+    shelf.classList.toggle("is-scrollable", more > 0);
+    hint.hidden = more <= 0;
+    hintText.textContent = more === 1 ? "Desliza para ver 1 foto más" : `Desliza para ver ${more} fotos más`;
     updateEnd();
   };
   const updateEnd = () => {
-    const end = wall.scrollTop + wall.clientHeight >= wall.scrollHeight - 4;
-    wall.classList.toggle("at-end", end);
-    hint.classList.toggle("is-end", end);
+    const max = wall.scrollWidth - wall.clientWidth;
+    shelf.classList.toggle("at-start", wall.scrollLeft <= 4);
+    shelf.classList.toggle("at-end", wall.scrollLeft >= max - 4);
+    hint.classList.toggle("is-end", wall.scrollLeft >= max - 4);
   };
+  const scrollByPage = (dir) => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    wall.scrollBy({ left: dir * wall.clientWidth * 0.9, behavior: reduce ? "auto" : "smooth" });
+  };
+  prevBtn.addEventListener("click", () => scrollByPage(-1));
+  nextBtn.addEventListener("click", () => scrollByPage(1));
 
   /** Añade fotos de PAGE en PAGE al acercarse al final del scroll. */
   const appendMore = () => {
@@ -388,14 +392,14 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
     shown = Math.min(Math.max(shown, PAGE), memoriesNow.length);
     const visible = memoriesNow.slice(0, shown);
     store.photos.prefetch(visible.flatMap((m) => [m.photo.thumb, m.photo.path]));
-    const scroll = wall.scrollTop;
+    const scroll = wall.scrollLeft;
     wall.replaceChildren(...visible.map(tile));
     wall.hidden = !memoriesNow.length;
     empty.hidden = memoriesNow.length > 0;
     countNode.textContent = memoriesNow.length ? `${memoriesNow.length} ${memoriesNow.length === 1 ? "foto" : "fotos"}` : "";
     requestAnimationFrame(() => {
       sizeWall();
-      wall.scrollTop = scroll;
+      wall.scrollLeft = scroll;
     });
   };
 
@@ -403,12 +407,11 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
     "scroll",
     () => {
       updateEnd();
-      if (wall.scrollTop + wall.clientHeight > wall.scrollHeight - wall.clientHeight) appendMore();
+      if (wall.scrollLeft + wall.clientWidth > wall.scrollWidth - wall.clientWidth) appendMore();
     },
     { passive: true },
   );
-  if ("ResizeObserver" in window) new ResizeObserver(() => sizeWall()).observe(wall);
-  else window.addEventListener("resize", sizeWall);
+  window.addEventListener("resize", sizeWall);
 
   uploadBtn.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
@@ -419,7 +422,7 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
       store,
       files,
       onDone: (planted, { quiet = false } = {}) => {
-        wall.scrollTop = 0; // las nuevas salen arriba
+        wall.scrollLeft = 0; // las nuevas salen al principio
         if (quiet || !planted.length) return;
         const last = planted[planted.length - 1];
         showToast(planted.length === 1 ? "Tu foto ya florece en el jardín." : `Tus ${planted.length} fotos ya florecen en el jardín.`, {
