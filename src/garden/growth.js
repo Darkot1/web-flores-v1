@@ -92,13 +92,34 @@ export const monthiversaries = (start, today, { maxMonths = 600 } = {}) => {
   return list;
 };
 
+/** Los días redondos que florecen solos: 100, 200, 300, 500, 1000 y cada 500 más. */
+export const DAY_MARKS = [100, 200, 300, 500, 1000];
+export const dayMarksUpTo = (maxDays) => {
+  const out = DAY_MARKS.filter((d) => d <= maxDays);
+  for (let d = 1500; d <= maxDays; d += 500) out.push(d);
+  return out;
+};
+const nextDayMark = (days) => DAY_MARKS.find((d) => d > days) ?? (Math.floor(days / 500) + 1) * 500;
+
+/** Un árbol en flor por cada día redondo ya vivido. */
+export const dayMilestones = (start, today) => {
+  if (!start) return [];
+  const days = daysBetween(start, today);
+  if (days < 0) return [];
+  return dayMarksUpTo(days).map((d) => ({ id: `days-${d}`, kind: "bloom", days: d, date: addDays(start, d), label: `${d.toLocaleString("es")} días juntos`, special: true }));
+};
+
 /** Hitos del calendario y de la línea de tiempo: uno por fecha. */
 export const computeMilestones = (start, today, options) => {
   if (!start || daysBetween(start, today) < 0) return [];
+  const months = monthiversaries(start, today, options).map((m) => ({ id: `ms-${m.n}`, ...m }));
+  const monthDates = new Set(months.map((m) => m.date));
   return [
     { id: "ms-start", kind: "tree", date: start, label: "Aquí empezó todo", n: 0 },
-    ...monthiversaries(start, today, options).map((m) => ({ id: `ms-${m.n}`, ...m })),
-  ];
+    ...months,
+    // Si un día redondo cae en mesiversario, gana el mesiversario (uno por fecha).
+    ...dayMilestones(start, today).filter((d) => !monthDates.has(d.date)),
+  ].sort((a, b) => a.date.localeCompare(b.date));
 };
 
 /** Los farolillos de la guirnalda: uno por cada mes juntos. */
@@ -118,6 +139,9 @@ export const nextMilestone = (start, today) => {
   if (!start) return null;
   const anchorDay = Number(start.slice(8, 10));
   if (daysBetween(start, today) < 0) return { date: start, n: 0, kind: "tree", inDays: daysBetween(today, start), label: "El primer día", text: "se planta la semilla" };
+  const mark = nextDayMark(daysBetween(start, today));
+  const markDate = addDays(start, mark);
+  const byDays = { date: markDate, n: mark, kind: "bloom", inDays: daysBetween(today, markDate), label: `${mark.toLocaleString("es")} días juntos`, text: "un árbol en flor" };
   for (let n = 1; n < 1200; n += 1) {
     const date = addMonthsClamped(start, n, anchorDay);
     const inDays = daysBetween(today, date);
@@ -125,11 +149,15 @@ export const nextMilestone = (start, today) => {
       const plan = monthPlan(start, n);
       const label = monthLabel(n);
       const grows = plan.anniversary ? "el arco dorado" : GROWS_TEXT[plan.kind];
-      return { date, n, ...plan, inDays, label, text: grows };
+      const byMonth = { date, n, ...plan, inDays, label, text: grows };
+      return byDays.inDays < byMonth.inDays ? byDays : byMonth;
     }
   }
-  return null;
+  return byDays;
 };
+
+const capSealed = (stage, letter, today) =>
+  letter.openAt && letter.openAt > today && stage !== "seed" && stage !== "sprout" ? "bud" : stage;
 
 /** Peces del estanque: uno por cada carta (del color de su flor) y un koi dorado por aniversario. */
 const FISH_COLORS = { morada: "#7B4FBF", lavanda: "#B79CEB", blanca: "#FAF6FC", dorada: "#F2A93B", ciruela: "#5B2E7E" };
@@ -304,7 +332,9 @@ export const buildGardenModel = ({
     kind: "letter",
     date: l.date,
     title: l.title,
-    stage: stageFor(l.date, today, thresholds),
+    // Carta sellada: su flor no se abre hasta el día en que se puede leer.
+    stage: capSealed(stageFor(l.date, today, thresholds), l, today),
+    sealed: Boolean(l.openAt && l.openAt > today),
     color: l.flower?.color ?? "morada",
     petals: l.flower?.petals ?? 21,
     sealColor: l.sealColor,

@@ -55,6 +55,8 @@ create table if not exists public.letters (
 );
 alter table public.letters add column if not exists initial boolean not null default false;
 alter table public.letters add column if not exists follows_start boolean not null default false;
+-- Carta sellada: no se puede leer hasta este día (el texto ni siquiera sale del servidor).
+alter table public.letters add column if not exists open_at date;
 
 create index if not exists memories_garden_date on public.memories (garden_id, date);
 create index if not exists letters_garden_date on public.letters (garden_id, date);
@@ -133,27 +135,45 @@ returns void language sql security definer set search_path = public as $$
   delete from public.memories where id = p_id and garden_id = public._garden_id(p_code);
 $$;
 
-create or replace function public.list_letters(p_code text)
-returns setof public.letters language sql security definer set search_path = public as $$
-  select * from public.letters where garden_id = public._garden_id(p_code) order by date, created_at;
+-- p_today: el "hoy" del navegador (zonas horarias), acotado a ±1 día del servidor
+-- para que adelantar el reloj no abra una carta sellada.
+drop function if exists public.list_letters(text);
+create or replace function public.list_letters(p_code text, p_today date default null)
+returns setof jsonb language sql security definer set search_path = public as $$
+  with d as (
+    select least(greatest(coalesce(p_today, current_date), current_date - 1), current_date + 1) as today
+  )
+  select case
+      when l.open_at is not null and l.open_at > d.today
+        then to_jsonb(l) - 'garden_id' || jsonb_build_object('body', '[]'::jsonb, 'intro', '', 'hidden', true)
+      else to_jsonb(l) - 'garden_id'
+    end
+  from public.letters l, d
+  where l.garden_id = public._garden_id(p_code)
+  order by l.date, l.created_at;
 $$;
 
 create or replace function public.save_letter(p_code text, p_letter jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 declare gid uuid := public._garden_id(p_code);
 begin
-  insert into public.letters (id, garden_id, date, title, from_author, to_author, intro, body, signature, flower, seal_color, created_at)
+  insert into public.letters (id, garden_id, date, title, from_author, to_author, intro, body, signature, flower, seal_color, open_at, created_at)
   values (
     p_letter->>'id', gid, (p_letter->>'date')::date, p_letter->>'title',
     nullif(p_letter->>'from_author', ''), nullif(p_letter->>'to_author', ''),
     coalesce(p_letter->>'intro', ''), coalesce(p_letter->'body', '[]'::jsonb),
     coalesce(p_letter->>'signature', ''), coalesce(p_letter->'flower', '{}'::jsonb),
-    p_letter->>'seal_color', coalesce((p_letter->>'created_at')::timestamptz, now())
+    p_letter->>'seal_color', nullif(p_letter->>'open_at', '')::date,
+    coalesce((p_letter->>'created_at')::timestamptz, now())
   )
   on conflict (id) do update set
     date = excluded.date, title = excluded.title, from_author = excluded.from_author,
-    to_author = excluded.to_author, intro = excluded.intro, body = excluded.body,
+    to_author = excluded.to_author,
+    -- Una copia sellada (sin texto) nunca borra el texto guardado.
+    intro = case when excluded.body = '[]'::jsonb then public.letters.intro else excluded.intro end,
+    body = case when excluded.body = '[]'::jsonb then public.letters.body else excluded.body end,
     signature = excluded.signature, flower = excluded.flower, seal_color = excluded.seal_color,
+    open_at = excluded.open_at,
     updated_at = now()
   where public.letters.garden_id = gid and not public.letters.initial;
 end $$;
@@ -190,13 +210,13 @@ end $$;
 revoke execute on function public._garden_id(text) from public, anon, authenticated;
 revoke execute on function
   public.garden_check(text), public.list_memories(text), public.save_memory(text, jsonb),
-  public.delete_memory(text, text), public.list_letters(text), public.save_letter(text, jsonb),
+  public.delete_memory(text, text), public.list_letters(text, date), public.save_letter(text, jsonb),
   public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb),
   public.change_garden_code(text, text), public.set_like(text, text, text, boolean)
 from public, authenticated;
 grant execute on function
   public.garden_check(text), public.list_memories(text), public.save_memory(text, jsonb),
-  public.delete_memory(text, text), public.list_letters(text), public.save_letter(text, jsonb),
+  public.delete_memory(text, text), public.list_letters(text, date), public.save_letter(text, jsonb),
   public.delete_letter(text, text), public.get_settings(text), public.save_settings(text, jsonb),
   public.change_garden_code(text, text), public.set_like(text, text, text, boolean)
 to anon;

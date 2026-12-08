@@ -25,6 +25,10 @@ export const describeItem = (item) => {
     case "memory":
       return { label: `Recuerdo: ${item.title}, ${date}`, title: item.title, meta: `${date} · ${STAGE_LABELS[item.stage]}`, kicker: item.isMilestone ? "Día especial" : "Recuerdo" };
     case "letter":
+      if (item.sealed) {
+        const opens = formatLong(item.ref?.openAt ?? item.date);
+        return { label: `Carta sellada: ${item.title}, se abre el ${opens}`, title: item.title, meta: `Se abre el ${opens}`, kicker: "Carta sellada · en botón" };
+      }
       return { label: `Carta: ${item.title}, ${date}`, title: item.title, meta: date, kicker: "Carta" };
     case "cluster":
       return { label: `${item.members.length} recuerdos de ${formatMonth(item.date)}`, title: `${item.members.length} recuerdos`, meta: formatMonth(item.date), kicker: "Mata de recuerdos" };
@@ -40,7 +44,7 @@ export const describeItem = (item) => {
     case "arch":
       return { label: `${item.label}, ${date}`, title: item.label, meta: date, kicker: "Arco de flores" };
     case "bloom":
-      return { label: `${item.label}, ${date}`, title: item.label, meta: date, kicker: "Un árbol en flor" };
+      return { label: `${item.label}, ${date}`, title: item.label, meta: date, kicker: item.special ? "Día redondo · un árbol dorado" : "Un árbol en flor" };
     case "grand":
       return { label: `${item.label}, ${date}`, title: item.label, meta: date, kicker: item.anniversary ? "Aniversario · el gran arco dorado" : "Gran arco · tres meses más" };
     case "pond":
@@ -100,6 +104,7 @@ const itemStyle = (item) => {
     const [a, b, c] = ARCH_PALETTES[item.season] ?? ARCH_PALETTES.rain;
     return `--g1:${a};--g2:${b};--g3:${c};--g4:#5B2E7E`;
   }
+  if (item.kind === "bloom" && item.special) return "--bloom-a:#F2C14E;--bloom-b:#E8A25C;--bloom-c:#86A77F";
   if (item.kind === "bloom") {
     const [a, b] = ARCH_PALETTES[item.season] ?? ARCH_PALETTES.rain;
     return `--bloom-a:${a};--bloom-b:${b === "#FAF6FC" ? "#C9B6F2" : b};--bloom-c:#86A77F`;
@@ -646,7 +651,7 @@ export const createGarden = (host, { store, onOpen, onPlantFirst, onChooseStart,
     tipMeta.textContent = info.meta;
     const openable = item.kind === "memory" || item.kind === "letter" || item.kind === "cluster" || item.kind === "bench";
     tipOpen.hidden = !(withOpen && openable);
-    tipOpen.textContent = item.kind === "letter" ? "Leer carta" : item.kind === "cluster" ? "Ver recuerdos" : "Abrir recuerdo";
+    tipOpen.textContent = item.kind === "letter" ? (item.sealed ? "Ver cuándo se abre" : "Leer carta") : item.kind === "cluster" ? "Ver recuerdos" : "Abrir recuerdo";
     const wasHidden = tip.hidden;
     tip.hidden = false;
     tipItem = item;

@@ -20,7 +20,7 @@ import { createStorage, isSharedConfigured, readGardenCode, rememberGardenCode }
 import { createStore } from "./lib/store.js";
 import { createAmbientMusic } from "./lib/audio.js";
 import { setupReveal } from "./lib/motion.js";
-import { formatMonth } from "./lib/dates.js";
+import { formatLong, formatMonth } from "./lib/dates.js";
 import { ensureGardenSprite } from "./garden/symbols.js";
 import { createGarden, phaseAt } from "./garden/renderer.js";
 import { mountIntro, mountStemPath } from "./components/intro.js";
@@ -36,6 +36,7 @@ import { mountClosing } from "./components/closing.js";
 import { createPhotoSession, createPhotoViewer } from "./components/photo-session.js";
 import { createLocalStorage } from "./lib/storage-local.js";
 import { mountHeroMoments } from "./components/hero-moments.js";
+import { mountCelebration } from "./components/celebration.js";
 import { mountNavIndicators } from "./components/nav-indicator.js";
 import { watchFormFields } from "./lib/form-fields.js";
 
@@ -376,7 +377,7 @@ const boot = async () => {
     store,
     onSent: (letter) => {
       composer.reset();
-      showToast("Tu carta ya cuelga de la pérgola y su flor está brotando.", {
+      showToast(letter.openAt ? `Carta sellada: se podrá abrir el ${formatLong(letter.openAt)}. Su flor espera en botón.` : "Tu carta ya cuelga de la pérgola y su flor está brotando.", {
         action: {
           label: "Ver su flor",
           onClick: () => {
@@ -409,6 +410,17 @@ const boot = async () => {
     if (view === "path") timeline.show();
   };
   viewButtons.forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+
+  // Días especiales: se celebran solos al entrar.
+  mountCelebration({
+    store,
+    onOpenLetter: (id) => letters.open(id),
+    onShowGarden: (id) => {
+      showView("garden");
+      document.getElementById("recuerdos")?.scrollIntoView({ behavior: "smooth" });
+      setTimeout(() => garden.reveal(id), 600);
+    },
+  });
 
   // Contadores
   const heroCounter = $("[data-hero-counter]");

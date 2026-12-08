@@ -5,7 +5,8 @@
 import { createDialog } from "./modal.js";
 import { buildLetterPaper, createSeal, petalRain, RAIN_STYLES, SEAL_COLORS } from "./letters.js";
 import { PETAL_PALETTES } from "./daisy.js";
-import { todayKey } from "../lib/dates.js";
+import { addDays, formatShort, todayKey } from "../lib/dates.js";
+import { sealSuggestions, sealedLabel } from "../lib/sealed.js";
 import { config } from "../config.js";
 
 const h = (tag, className, text) => {
@@ -80,6 +81,13 @@ export const createLetterComposer = ({ store, onSent }) => {
     "ciruela",
   );
 
+  // ¿Cuándo se podrá abrir? Ahora, o sellada hasta un día especial.
+  const whenSlot = h("div", "composer__when");
+  const customDate = Object.assign(h("input", "field__input"), { type: "date" });
+  const customWrap = field("Se abre el", customDate);
+  customWrap.hidden = true;
+  let when = null;
+
   const error = h("p", "form-error");
   error.setAttribute("role", "alert");
   error.hidden = true;
@@ -88,14 +96,16 @@ export const createLetterComposer = ({ store, onSent }) => {
   const submit = Object.assign(h("button", "btn btn--primary", "Enviar y plantar su flor"), { type: "submit" });
   actions.append(cancel, submit);
 
-  form.append(fromSlot, field("Título", titleInput), field("Primera línea (opcional)", introInput), field("Carta", bodyInput), field("Firma", signInput), flowerColor.set, rain.set, seal.set, error, actions);
+  form.append(fromSlot, field("Título", titleInput), field("Primera línea (opcional)", introInput), field("Carta", bodyInput), field("Firma", signInput), whenSlot, customWrap, flowerColor.set, rain.set, seal.set, error, actions);
 
   const previewWrap = h("div", "composer__preview");
   previewWrap.setAttribute("aria-label", "Vista previa de la carta");
   previewWrap.setAttribute("role", "region");
   const previewSeal = h("div", "composer__seal");
   const previewPaper = h("div");
-  previewWrap.append(h("p", "eyebrow", "Vista previa"), previewSeal, previewPaper);
+  const previewLock = h("p", "composer__lock");
+  previewLock.hidden = true;
+  previewWrap.append(h("p", "eyebrow", "Vista previa"), previewSeal, previewLock, previewPaper);
 
   const layout = h("div", "composer__layout");
   layout.append(form, previewWrap);
@@ -121,7 +131,15 @@ export const createLetterComposer = ({ store, onSent }) => {
     date: todayKey(),
     flower: { color: flowerColor.value(), petals: 21, rain: rain.value() },
     sealColor: seal.value(),
+    openAt: openAt(),
   });
+
+  const openAt = () => {
+    const v = when?.value();
+    if (!v || v === "now") return null;
+    if (v === "custom") return customDate.value && customDate.value > todayKey() ? customDate.value : null;
+    return v;
+  };
 
   let previewFrame = 0;
   const updatePreview = () => {
@@ -131,6 +149,9 @@ export const createLetterComposer = ({ store, onSent }) => {
       const { paper } = buildLetterPaper({ ...d, title: d.title || "Tu título", body: d.body.length ? d.body : ["Aquí aparecerá tu carta…"] }, store.settings().authors, { preview: true });
       previewPaper.replaceChildren(paper);
       previewSeal.replaceChildren(createSeal(d.sealColor, 46));
+      previewLock.hidden = !d.openAt;
+      previewLock.textContent = d.openAt ? `🔒 Sellada · ${sealedLabel(d.openAt).toLowerCase()}` : "";
+      submit.textContent = d.openAt ? `Sellar hasta el ${formatShort(d.openAt)}` : "Enviar y plantar su flor";
     });
   };
 
@@ -139,7 +160,13 @@ export const createLetterComposer = ({ store, onSent }) => {
     if (event.target.value?.trim()) event.target.removeAttribute("aria-invalid");
     updatePreview();
   });
-  form.addEventListener("change", updatePreview);
+  form.addEventListener("change", (event) => {
+    if (event.target.name === "letter-when") {
+      customWrap.hidden = event.target.value !== "custom";
+      if (!customWrap.hidden) customDate.focus();
+    }
+    updatePreview();
+  });
 
   // El campo de la carta mide siempre 2 líneas; si se escribe más, se desplaza por dentro.
   bodyInput.addEventListener("input", () => {
@@ -165,9 +192,10 @@ export const createLetterComposer = ({ store, onSent }) => {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const d = draft();
-    const missing = !d.title ? titleInput : !d.body.length ? bodyInput : null;
+    const badDate = when?.value() === "custom" && !d.openAt;
+    const missing = !d.title ? titleInput : !d.body.length ? bodyInput : badDate ? customDate : null;
     if (missing) {
-      error.textContent = !d.title ? "Ponle un título a tu carta." : "Escribe algo en tu carta.";
+      error.textContent = !d.title ? "Ponle un título a tu carta." : !d.body.length ? "Escribe algo en tu carta." : "Elige un día a partir de mañana.";
       error.hidden = false;
       missing.setAttribute("aria-invalid", "true");
       missing.focus();
@@ -193,8 +221,15 @@ export const createLetterComposer = ({ store, onSent }) => {
       fromGroup = radioGroup("¿Quién escribe?", "letter-from", [
         { value: "el", label: authors.el },
         { value: "ella", label: authors.ella },
-      ], fromGroup?.value() ?? "el");
+      ], fromGroup?.value() ?? store.me() ?? "el");
       fromSlot.replaceChildren(fromGroup.set);
+      const today = todayKey();
+      const options = [{ value: "now", label: "Ahora" }, ...sealSuggestions(store.settings().start, today).map((s) => ({ value: s.date, label: `${s.label} · ${formatShort(s.date)}` })), { value: "custom", label: "Otro día…" }];
+      const prev = when?.value();
+      when = radioGroup("¿Cuándo se podrá abrir?", "letter-when", options, options.some((o) => o.value === prev) ? prev : "now");
+      whenSlot.replaceChildren(when.set);
+      customDate.min = addDays(today, 1);
+      customWrap.hidden = when.value() !== "custom";
       error.hidden = true;
       [titleInput, bodyInput].forEach((i) => i.removeAttribute("aria-invalid"));
       updatePreview();
@@ -204,6 +239,8 @@ export const createLetterComposer = ({ store, onSent }) => {
     reset() {
       form.reset();
       signInput.value = config.signature;
+      when = null;
+      customWrap.hidden = true;
       dirty = false;
     },
   };

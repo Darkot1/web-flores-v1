@@ -10,6 +10,7 @@ import { showToast } from "./toast.js";
 import { formatLong, formatShort } from "../lib/dates.js";
 import { createRng } from "../lib/seed.js";
 import { prefersReducedMotion } from "../lib/motion.js";
+import { countdownText, isSealed, sealedLabel } from "../lib/sealed.js";
 
 export const SEAL_COLORS = {
   ciruela: { fill: "#5B2E7E", light: "#C9B6F2", label: "Ciruela" },
@@ -119,9 +120,11 @@ export const createLetters = (root, { store, onCompose }) => {
   const reader = createDialog({ className: "letter-dialog on-dark" });
   let filter = "all";
 
+  const sealed = (l) => isSealed(l, store.today());
   const FILTERS = (authors) => [
     { id: "all", label: "Todas", test: () => true },
-    { id: "unread", label: "Sin leer", test: (l) => !store.isRead(l.id) },
+    { id: "unread", label: "Sin leer", test: (l) => !store.isRead(l.id) && !sealed(l) },
+    { id: "sealed", label: "Selladas", test: sealed, optional: true },
     { id: "el", label: `De ${authors.el}`, test: (l) => l.from === "el" },
     { id: "ella", label: `De ${authors.ella}`, test: (l) => l.from === "ella" },
   ];
@@ -143,7 +146,7 @@ export const createLetters = (root, { store, onCompose }) => {
     const all = store.letters();
     // Filtros (con contador)
     filterBar.replaceChildren(
-      ...filters.map((f) => {
+      ...filters.filter((f) => !f.optional || all.some(f.test) || filter === f.id).map((f) => {
         const count = all.filter(f.test).length;
         const b = h("button", "letters-filter__btn");
         b.type = "button";
@@ -166,36 +169,46 @@ export const createLetters = (root, { store, onCompose }) => {
       const rng = createRng(letter.id);
       li.style.setProperty("--swing", `${rng.range(-3, 3).toFixed(1)}deg`);
       li.style.setProperty("--string", `${Math.round(rng.range(26, 34))}px`);
-      const unread = !store.isRead(letter.id);
-      const btn = h("button", `envelope${unread ? " is-unread" : ""}`);
+      const locked = sealed(letter);
+      const unread = !locked && !store.isRead(letter.id);
+      const btn = h("button", `envelope${unread ? " is-unread" : ""}${locked ? " is-sealed" : ""}`);
       btn.type = "button";
       btn.dataset.letterId = letter.id;
-      btn.setAttribute("aria-label", `${letter.title}, ${authors[letter.from] ?? ""} · ${formatShort(letter.date)}${unread ? ", sin leer" : ", leída"} (carta)`);
+      btn.setAttribute(
+        "aria-label",
+        locked
+          ? `${letter.title}, ${authors[letter.from] ?? ""}. Carta sellada: ${sealedLabel(letter.openAt).toLowerCase()} (${countdownText(letter.openAt, store.today()).toLowerCase()})`
+          : `${letter.title}, ${authors[letter.from] ?? ""} · ${formatShort(letter.date)}${unread ? ", sin leer" : ", leída"} (carta)`,
+      );
       // Flor + papel + sobre en un mismo envoltorio con capas fijas: al pasar el
       // ratón se mueve el envoltorio entero y la flor sigue detrás del sobre.
       const art = h("span", "envelope__art");
       const body = h("span", "envelope__body");
       // La flor de la carta asoma detrás del sobre: es la misma que crece en el jardín.
-      const flower = createDaisy({ size: 40, stage: "full", color: letter.flower?.color ?? "morada", petals: letter.flower?.petals ?? 21, seed: letter.id, className: "envelope__flower" });
+      const flower = createDaisy({ size: 40, stage: locked ? "bud" : "full", color: letter.flower?.color ?? "morada", petals: letter.flower?.petals ?? 21, seed: letter.id, className: "envelope__flower" });
       body.append(h("span", "envelope__flap"), createSeal(letter.sealColor, 34));
       body.querySelector(".seal").classList.add("envelope__seal");
       art.append(flower, h("span", "envelope__paper"), body);
       const label = h("span", "envelope__label");
       const titleEl = h("span", "envelope__title", letter.title);
       titleEl.title = letter.title;
-      label.append(titleEl, h("span", "envelope__meta", `${authors[letter.from] ?? ""} · ${formatShort(letter.date)}`));
+      label.append(titleEl, h("span", "envelope__meta", locked ? `${authors[letter.from] ?? ""} · abre el ${formatShort(letter.openAt)}` : `${authors[letter.from] ?? ""} · ${formatShort(letter.date)}`));
       if (unread) label.append(h("span", "envelope__unread", "Sin leer"));
+      if (locked) {
+        art.append(h("span", "envelope__lock", ""));
+        label.append(h("span", "envelope__countdown", countdownText(letter.openAt, store.today())));
+      }
       btn.append(h("span", "envelope__string", ""), art, label);
-      btn.addEventListener("click", () => openLetter(letter, btn));
+      btn.addEventListener("click", () => openAny(letter, btn));
       li.append(btn);
       li.style.setProperty("--i", index);
       shelf.append(li);
     });
     if (!letters.length) {
-      const li = h("li", "pergola__empty", filter === "unread" ? "Ya leíste todas las cartas ✿" : "Aún no hay cartas aquí.");
+      const li = h("li", "pergola__empty", filter === "unread" ? "Ya leíste todas las cartas ✿" : filter === "sealed" ? "No hay cartas esperando su día." : "Aún no hay cartas aquí.");
       shelf.append(li);
     }
-    status.textContent = `${letters.length} ${letters.length === 1 ? "carta" : "cartas"}${filter === "all" ? "" : ` · ${filter === "unread" ? "sin leer" : active.label}`}`;
+    status.textContent = `${letters.length} ${letters.length === 1 ? "carta" : "cartas"}${filter === "all" ? "" : ` · ${filter === "unread" ? "sin leer" : active.label.toLowerCase()}`}`;
     requestAnimationFrame(updateNav);
   };
 
@@ -251,7 +264,7 @@ export const createLetters = (root, { store, onCompose }) => {
         }
         const undo = await store.deleteLetter(letter.id);
         reader.close();
-        showToast(`Carta borrada: “${letter.title}”`, { action: { label: "Deshacer", onClick: undo } });
+        showToast(`Carta borrada: “${letter.title}”`, undo ? { action: { label: "Deshacer", onClick: undo } } : {});
       });
       actions.append(del);
     }
@@ -285,6 +298,68 @@ export const createLetters = (root, { store, onCompose }) => {
     setTimeout(() => envelope.remove(), 940);
   };
 
+  /** Carta que aún espera su día: se muestra el sobre cerrado y la cuenta atrás. */
+  const openSealed = (letter, opener) => {
+    const { authors } = store.settings();
+    const today = store.today();
+    const stage = h("div", "sealed-view");
+    const envelope = h("div", "sealed-view__envelope");
+    envelope.setAttribute("aria-hidden", "true");
+    const sealNode = createSeal(letter.sealColor, 56);
+    envelope.append(h("span", "sealed-view__flap"), sealNode, h("span", "sealed-view__lock"));
+    const heading = h("h2", "sealed-view__title", letter.title);
+    heading.id = `sealed-${letter.id}`;
+    reader.dialog.setAttribute("aria-labelledby", heading.id);
+    const days = Math.max(0, Math.round((Date.parse(letter.openAt) - Date.parse(today)) / 864e5));
+    const count = h("p", "sealed-view__count");
+    count.append(h("strong", "", String(days)), h("span", "", days === 1 ? " día" : " días"));
+    const text = h("p", "sealed-view__text", `${authors[letter.from] ?? "Alguien"} la selló para ${authors[letter.to] ?? "ti"}. ${sealedLabel(letter.openAt)}.`);
+    const hint = h("p", "sealed-view__hint", "Hasta entonces, su flor espera en botón en el jardín.");
+    const actions = h("div", "letter-paper__actions");
+    const ok = Object.assign(h("button", "btn btn--primary", "Esperaré ✿"), { type: "button" });
+    ok.addEventListener("click", () => reader.close());
+    actions.append(ok);
+    // Solo quien la escribió (en su dispositivo) puede arrepentirse y borrarla.
+    if (!letter.initial && store.me() && store.me() === letter.from) {
+      const del = Object.assign(h("button", "btn btn--quiet", "Borrar carta"), { type: "button" });
+      del.addEventListener("click", async () => {
+        if (del.dataset.confirm !== "1") {
+          del.dataset.confirm = "1";
+          del.textContent = "¿Seguro? No se podrá recuperar";
+          return;
+        }
+        await store.deleteLetter(letter.id);
+        reader.close();
+        showToast(`Carta sellada borrada: “${letter.title}”`);
+      });
+      actions.append(del);
+    }
+    stage.append(envelope, heading, count, text, hint, actions);
+    reader.body.replaceChildren(stage);
+    reader.open(opener);
+    if (!prefersReducedMotion()) {
+      // El sobre tiembla un poco: está cerrado de verdad.
+      envelope.animate(
+        [{ transform: "rotate(0)" }, { transform: "rotate(-4deg)" }, { transform: "rotate(3deg)" }, { transform: "rotate(-1.5deg)" }, { transform: "rotate(0)" }],
+        { duration: 520, delay: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+      );
+    }
+  };
+
+  /** Llega su día pero aún tenemos la copia sin texto: se pide la carta completa. */
+  const openAny = async (letter, opener) => {
+    if (sealed(letter)) return openSealed(letter, opener);
+    if (letter.hidden) {
+      await store.refresh?.().catch(() => {});
+      letter = store.letters().find((l) => l.id === letter.id) ?? letter;
+      if (letter.hidden) {
+        showToast("La carta está despertando… vuelve a intentarlo en un momento.");
+        return;
+      }
+    }
+    openLetter(letter, opener);
+  };
+
   composeBtn?.addEventListener("click", () => onCompose(composeBtn));
 
   store.subscribe((event) => {
@@ -295,7 +370,7 @@ export const createLetters = (root, { store, onCompose }) => {
   return {
     open(id, opener) {
       const letter = store.letters().find((l) => l.id === id);
-      if (letter) openLetter(letter, opener);
+      if (letter) openAny(letter, opener);
     },
   };
 };

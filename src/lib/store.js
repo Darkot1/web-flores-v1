@@ -222,6 +222,7 @@ export const createStore = (storage) => {
         signature: input.signature.trim(),
         flower: input.flower,
         sealColor: input.sealColor,
+        openAt: input.openAt && input.openAt > todayKey() ? input.openAt : null,
         createdAt: new Date().toISOString(),
       };
       await guard(() => storage.saveLetter(letter));
@@ -237,6 +238,8 @@ export const createStore = (storage) => {
       await guard(() => storage.deleteLetter(id));
       state.userLetters = state.userLetters.filter((l) => l.id !== id);
       emit({ type: "letters", removedId: id });
+      // Una carta sellada llega sin texto: no se puede rehacer sin perderlo.
+      if (letter.hidden) return null;
       return async () => {
         await guard(() => storage.saveLetter(letter));
         state.userLetters = [...state.userLetters, letter];

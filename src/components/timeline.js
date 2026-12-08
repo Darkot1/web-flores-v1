@@ -47,10 +47,10 @@ export const createTimeline = (host, { store, onOpenMemory, onOpenLetter }) => {
       li.append(btn);
     } else {
       const row = h("div", "timeline__milestone");
-      const style = entry.ref.anniversary ? "--g1:#F2C14E;--g2:#FFF1BF;--g3:#E8A25C;--g4:#C98A1E" : undefined;
+      const style = entry.ref.anniversary ? "--g1:#F2C14E;--g2:#FFF1BF;--g3:#E8A25C;--g4:#C98A1E" : entry.ref.special ? "--bloom-a:#F2C14E;--bloom-b:#E8A25C;--bloom-c:#86A77F" : undefined;
       row.append(icon(ICONS[entry.kind], style, ICON_BOX[entry.kind]));
       const text = h("span", "timeline__text");
-      text.append(h("span", "timeline__kicker", entry.ref.anniversary ? "Aniversario · el gran arco dorado" : KICKER[entry.kind]));
+      text.append(h("span", "timeline__kicker", entry.ref.anniversary ? "Aniversario · el gran arco dorado" : entry.ref.special ? "Día redondo · un árbol dorado" : KICKER[entry.kind]));
       text.append(h("span", "timeline__title", entry.ref.label));
       text.append(h("span", "timeline__date", formatLong(entry.date)));
       row.append(text);

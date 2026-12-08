@@ -29,7 +29,7 @@ test("las etapas maduran con la antigüedad del recuerdo", () => {
 test("cada mes un farolillo; cada 3 meses un gran arco (dorado en el aniversario)", () => {
   const ms = computeMilestones("2023-10-31", today);
   assert.equal(ms[0].kind, "tree");
-  const months = ms.slice(1);
+  const months = ms.filter((m) => m.kind !== "bloom").slice(1);
   assert.equal(months.length, 36);
   for (const m of months) assert.equal(m.kind, m.n % 3 === 0 ? "grand" : "lantern");
   assert.equal(months.filter((m) => m.anniversary).length, 3);

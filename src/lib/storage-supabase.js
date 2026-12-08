@@ -10,6 +10,7 @@
  * reintentan al volver la conexión.
  */
 import { createClient } from "@supabase/supabase-js";
+import { todayKey } from "./dates.js";
 
 const CACHE_KEY = "jardin:shared-cache";
 const QUEUE_KEY = "jardin:shared-queue";
@@ -18,12 +19,13 @@ const toMemoryRow = (m) => ({ id: m.id, date: m.date, title: m.title, notes: m.n
 const fromMemoryRow = (r) => ({ id: r.id, date: r.date, title: r.title, notes: r.notes ?? "", author: r.author, isMilestone: r.is_milestone, spot: r.spot ?? null, photo: r.photo ?? null, likes: r.likes ?? [], createdAt: r.created_at });
 const toLetterRow = (l) => ({
   id: l.id, date: l.date, title: l.title, from_author: l.from, to_author: l.to, intro: l.intro ?? "",
-  body: l.body, signature: l.signature, flower: l.flower, seal_color: l.sealColor, created_at: l.createdAt,
+  body: l.body, signature: l.signature, flower: l.flower, seal_color: l.sealColor, open_at: l.openAt ?? null, created_at: l.createdAt,
 });
 const fromLetterRow = (r) => ({
   id: r.id, date: r.date, title: r.title, from: r.from_author, to: r.to_author, intro: r.intro,
   body: r.body, signature: r.signature, flower: r.flower, sealColor: r.seal_color, createdAt: r.created_at,
   initial: Boolean(r.initial), followsStart: Boolean(r.follows_start),
+  openAt: r.open_at ?? null, hidden: Boolean(r.hidden),
 });
 
 const load = (key, fallback) => {
@@ -187,7 +189,8 @@ export const createSupabaseStorage = async ({ url, anonKey, code: initialCode, o
     },
     async listLetters() {
       try {
-        const rows = await rpc("list_letters");
+        // El servidor no envía el texto de las cartas selladas antes de su día.
+        const rows = await rpc("list_letters", { p_today: todayKey() });
         cache.letters = rows.map(fromLetterRow);
         save(CACHE_KEY, cache);
       } catch (error) {

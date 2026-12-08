@@ -618,3 +618,99 @@ textarea.composer__body {
   @keyframes sheet-left { from { opacity: 0; } }
   @keyframes sheet-right { to { opacity: 0; } }
 }
+
+/* ───────── Celebración de un día especial ───────── */
+.celebration::backdrop {
+  background:
+    radial-gradient(55% 45% at 50% 42%, rgb(242 193 78 / 0.22), transparent 70%),
+    rgb(20 10 28 / 0.84);
+}
+
+.celebration .dialog__panel {
+  width: min(460px, calc(100vw - 24px));
+  overflow: hidden;
+  border-radius: var(--radius-l, 22px);
+  background: linear-gradient(180deg, #fbf6ec, #f3e7d2);
+  color: var(--plum);
+}
+
+.celebration .dialog__close {
+  color: var(--plum);
+}
+
+.celebration__card {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-3) var(--space-3);
+  text-align: center;
+}
+
+.celebration__big {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+  line-height: 1;
+}
+
+.celebration__big strong {
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 18vw, 6.5rem);
+  font-variant-numeric: tabular-nums;
+  color: #b07b12;
+  text-shadow: 0 2px 0 #fff3cf;
+}
+
+.celebration__big span {
+  margin-top: 0.2rem;
+  font-size: var(--step-0);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8a6420;
+}
+
+.celebration__seal {
+  filter: drop-shadow(0 4px 6px rgb(62 31 79 / 0.3));
+}
+
+.celebration__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.celebration__text,
+.celebration__letter {
+  max-width: 32ch;
+  margin: 0;
+  color: #5a4568;
+}
+
+.celebration__letter {
+  font-style: italic;
+}
+
+.celebration__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .celebration[open] .celebration__big strong {
+    animation: celebrate-pop 700ms var(--ease-out) 120ms both;
+  }
+}
+
+@keyframes celebrate-pop {
+  from { opacity: 0; transform: scale(0.85) translateY(8px); }
+  60% { opacity: 1; transform: scale(1.06); }
+  to { transform: none; }
+}
