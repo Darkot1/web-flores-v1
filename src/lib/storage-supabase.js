@@ -117,6 +117,38 @@ export const createSupabaseStorage = async ({ url, anonKey, code: initialCode, o
     }
     return data;
   };
+  // Avisos: la función Edge "avisos" guarda los dispositivos y envía las notificaciones.
+  const avisos = async (body) => {
+    const { data, error } = await client.functions.invoke("avisos", { body: { code, ...body } });
+    if (error) throw new Error("No pude hablar con el jardín para los avisos.");
+    return data;
+  };
+  let memoryBatch = null;
+  const push = {
+    key: async () => (await avisos({ action: "key" })).publicKey,
+    subscribe: (subscription, who, tz) => avisos({ action: "subscribe", subscription, who, tz }),
+    unsubscribe: (endpoint) => avisos({ action: "unsubscribe", endpoint }),
+    /** Avisa al otro. Nunca bloquea ni falla: si no hay red, simplemente no llega. */
+    notify(type, items, { from = null, except = null } = {}) {
+      const go = (list) => avisos({ action: "notify", type, items: list, from, except }).catch(() => {});
+      // Varias fotos seguidas: un solo aviso ("plantó 3 recuerdos").
+      if (type === "memory") {
+        if (!memoryBatch) {
+          memoryBatch = { items: [], timer: 0 };
+        }
+        clearTimeout(memoryBatch.timer);
+        memoryBatch.items.push(...items);
+        memoryBatch.timer = setTimeout(() => {
+          const list = memoryBatch.items;
+          memoryBatch = null;
+          go(list);
+        }, 4000);
+        return;
+      }
+      go(items);
+    },
+  };
+
   const photos = {
     async upload(blobs) {
       const ext = blobs[0]?.type === "image/webp" ? "webp" : "jpg";
@@ -224,5 +256,6 @@ export const createSupabaseStorage = async ({ url, anonKey, code: initialCode, o
       await write("settings", "save_settings", { p_settings: cache.settings });
       return { ...cache.settings };
     },
+    push,
   };
 };

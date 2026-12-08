@@ -6,6 +6,7 @@ import { createDialog } from "./modal.js";
 import { showToast } from "./toast.js";
 import { isDateKey, todayKey } from "../lib/dates.js";
 import { rememberGardenCode } from "../lib/storage.js";
+import { disablePush, enablePush, pushStatus, refreshPushOwner } from "../lib/push.js";
 
 const h = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -57,7 +58,7 @@ export const createSettings = ({ store }) => {
     if (store.mode === "shared") {
       heading.textContent = "La llave del jardín";
       text.textContent = "Solo quien tiene la llave ve el jardín. Quien entre sin ella verá un jardín que está creciendo.";
-      modeBox.append(renderWho(), renderKeyForm());
+      modeBox.append(renderWho(), renderAvisos(), renderKeyForm());
       const row = h("div", "settings__io");
       const forget = Object.assign(h("button", "btn btn--ghost", "Cerrar el jardín en este dispositivo"), { type: "button" });
       forget.addEventListener("click", () => {
@@ -114,11 +115,87 @@ export const createSettings = ({ store }) => {
       btn.setAttribute("aria-pressed", String(store.me() === who));
       btn.addEventListener("click", () => {
         store.setMe(who);
+        if (store.push) refreshPushOwner(store.push, who);
         row.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       });
       row.append(btn);
     }
     box.append(row, h("span", "field__hint", "Tus corazones en las fotos llevan tu nombre."));
+    return box;
+  };
+
+  // Avisos en este dispositivo (notificaciones push).
+  const renderAvisos = () => {
+    const box = h("div", "settings__avisos");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Avisos en este dispositivo");
+    box.append(h("span", "field__label", "Avisos en este dispositivo"));
+    const text = h("p", "field__hint", "");
+    const btn = Object.assign(h("button", "btn btn--ghost", ""), { type: "button" });
+    const steps = h("ol", "settings__steps");
+    steps.hidden = true;
+    const msg = h("p", "settings__ok");
+    msg.setAttribute("role", "status");
+    msg.hidden = true;
+    box.append(text, steps, btn, msg);
+
+    const paint = (status) => {
+      btn.hidden = false;
+      steps.hidden = true;
+      btn.disabled = false;
+      if (status === "on") {
+        text.textContent = "Te avisaremos cuando te escriban una carta, planten un recuerdo o den ❤️, y en los días especiales.";
+        btn.textContent = "Desactivar avisos";
+      } else if (status === "off") {
+        text.textContent = "Recibe un aviso cuando te escriban una carta, planten un recuerdo o den ❤️ a una foto, y en los días especiales.";
+        btn.textContent = "Activar avisos";
+      } else if (status === "denied") {
+        text.textContent = "Los avisos están bloqueados para esta página. Actívalos en los ajustes del navegador (permisos del sitio → Notificaciones) y vuelve aquí.";
+        btn.hidden = true;
+      } else if (status === "install-first") {
+        text.textContent = "En iPhone los avisos llegan solo si el jardín está en tu pantalla de inicio:";
+        steps.replaceChildren(
+          h("li", "", "Ábrelo en Safari y toca Compartir (el cuadrado con la flecha)."),
+          h("li", "", "Elige “Agregar a pantalla de inicio”."),
+          h("li", "", "Abre el jardín desde el nuevo ícono y vuelve a Ajustes → Activar avisos."),
+        );
+        steps.hidden = false;
+        btn.hidden = true;
+      } else {
+        text.textContent = "Este navegador no puede recibir avisos. Prueba con Chrome en Android o con el jardín instalado en tu iPhone.";
+        btn.hidden = true;
+      }
+    };
+    text.textContent = "Comprobando…";
+    btn.hidden = true;
+    pushStatus().then(paint);
+
+    btn.addEventListener("click", async () => {
+      msg.hidden = true;
+      btn.disabled = true;
+      try {
+        const current = await pushStatus();
+        if (current === "on") {
+          paint(await disablePush(store.push));
+          msg.textContent = "Avisos desactivados en este dispositivo.";
+        } else {
+          if (!store.me()) {
+            msg.textContent = "Primero elige arriba quién eres en este dispositivo.";
+            msg.hidden = false;
+            btn.disabled = false;
+            return;
+          }
+          const next = await enablePush(store.push, store.me());
+          paint(next);
+          msg.textContent = next === "on" ? "¡Listo! Los avisos llegarán a este dispositivo ✿" : "Sin permiso no puedo enviar avisos.";
+        }
+        msg.hidden = false;
+      } catch (error) {
+        btn.disabled = false;
+        msg.textContent = error.message || "No se pudieron activar los avisos.";
+        msg.hidden = false;
+      }
+    });
     return box;
   };
 

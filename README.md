@@ -109,6 +109,24 @@ Las tablas tienen RLS sin políticas: la anon key, que es pública, no puede lee
 Todo pasa por funciones que exigen el código. Sin conexión se guarda en local y se sincroniza al volver.
 Lo que plantó el otro aparece al volver a la pestaña o cada 30 s.
 
+## Cartas selladas, días especiales y avisos
+
+- **Cartas selladas:** al escribir se elige cuándo se podrá abrir. Hasta ese día el servidor no
+  envía su texto (`open_at` + `list_letters(p_code, p_today)`), en la pérgola llevan candado y su
+  flor se queda en botón.
+- **Días especiales:** cada mes, cada aniversario y los días redondos (100, 200, 300, 500, 1000 y
+  cada 500) crecen solos en el jardín. Ese día, al entrar, aparece una celebración.
+- **Avisos (notificaciones push):** la web es instalable (PWA: `public/manifest.webmanifest` y
+  `public/sw.js`, sin caché). Se activan en Ajustes → "Avisos en este dispositivo". Avisan al otro
+  cuando se escribe una carta, se planta un recuerdo (varias fotos seguidas = un aviso) o se da ❤️,
+  y a las 9 de la mañana de un día especial o cuando se abre una carta sellada.
+  - Android: Chrome, en el navegador o instalada. iPhone (iOS 16.4+): solo instalada desde Safari
+    (Compartir → Agregar a pantalla de inicio).
+  - La función Edge `avisos` comprueba el código del jardín, genera sus claves VAPID la primera vez
+    (tabla `push_config`) y guarda los dispositivos en `push_subscriptions`. Un `pg_cron` la llama
+    cada hora con un secreto para los avisos diarios (ver el final de `schema.sql`).
+  - Desplegarla sin verificación JWT: `supabase functions deploy avisos --no-verify-jwt`.
+
 ## Estructura
 
 ```
@@ -126,5 +144,6 @@ src/
   styles/                 tokens, base, hero, calendar, garden, photos, letters, dialogs
 supabase/schema.sql
 supabase/functions/fotos/ función Edge que protege las fotos
+supabase/functions/avisos/ función Edge de las notificaciones push
 tests/
 ```

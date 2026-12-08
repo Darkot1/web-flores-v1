@@ -238,3 +238,39 @@ on conflict (id) do nothing;
 -- Crea vuestro jardín (cambia el código por uno largo y privado):
 -- insert into public.gardens (code_hash)
 -- values (encode(extensions.digest('margaritas-moradas-para-siempre', 'sha256'), 'hex'));
+
+-- ───────── Avisos (notificaciones push) ─────────
+-- Un dispositivo suscrito por fila. Solo la función Edge "avisos" (service role) las lee.
+create table if not exists public.push_subscriptions (
+  endpoint text primary key,
+  garden_id uuid not null references public.gardens(id) on delete cascade,
+  who text check (who in ('el', 'ella')),
+  p256dh text not null,
+  auth text not null,
+  tz text not null default 'America/Bogota',
+  last_daily date,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_garden on public.push_subscriptions (garden_id);
+alter table public.push_subscriptions enable row level security;
+
+-- Claves VAPID (las genera la función la primera vez) y el secreto del aviso diario.
+create table if not exists public.push_config (
+  id int primary key default 1 check (id = 1),
+  public_key text,
+  private_key text,
+  cron_secret text not null default encode(gen_random_bytes(24), 'hex')
+);
+insert into public.push_config (id) values (1) on conflict (id) do nothing;
+alter table public.push_config enable row level security;
+revoke all on public.push_subscriptions, public.push_config from anon, authenticated;
+
+-- Cada hora la función revisa qué dispositivos están a las 9 de la mañana en un día especial.
+-- (Requiere las extensiones pg_cron y pg_net; URL del proyecto propia.)
+-- select cron.schedule('avisos-diarios', '7 * * * *', $$
+--   select net.http_post(
+--     url := 'https://TU-PROYECTO.supabase.co/functions/v1/avisos',
+--     headers := '{"Content-Type": "application/json"}'::jsonb,
+--     body := jsonb_build_object('action', 'daily', 'secret', (select cron_secret from public.push_config))
+--   );
+-- $$);
