@@ -42,6 +42,7 @@ export const createCalendar = (root, { store, onSelectDay }) => {
   const prev = root.querySelector("[data-calendar-prev]");
   const next = root.querySelector("[data-calendar-next]");
   const todayBtn = root.querySelector("[data-calendar-today]");
+  const legend = root.querySelector("[data-calendar-legend]");
   grid.dataset.focusScope = "";
 
   let visible = monthStart(store.today());
@@ -166,6 +167,24 @@ export const createCalendar = (root, { store, onSelectDay }) => {
     }
 
     grid.replaceChildren(...rows);
+    // Leyenda de las marcas del mes (arcos, mesiversarios…): que ninguna quede sin explicar.
+    if (legend) {
+      const monthKey = visible.slice(0, 7);
+      const marks = [...milestoneDates.values()].filter((m) => m.date.startsWith(monthKey)).sort((a, b) => a.date.localeCompare(b.date));
+      legend.replaceChildren(
+        ...marks.map((m) => {
+          const li = document.createElement("li");
+          const dot = document.createElement("span");
+          dot.className = `cal__mark cal__mark--${m.kind}${m.anniversary ? " cal__mark--anniversary" : ""}`;
+          dot.setAttribute("aria-hidden", "true");
+          const text = document.createElement("span");
+          text.textContent = `${Number(m.date.slice(8))} · ${m.label}`;
+          li.append(dot, text);
+          return li;
+        }),
+      );
+      legend.hidden = !marks.length;
+    }
     if (focus) grid.querySelector(`[data-date="${focused}"]`)?.focus();
   };
 

@@ -16,22 +16,22 @@ html.has-modal {
 
 .dialog::backdrop {
   background: rgb(42 22 56 / 0.5);
-  animation: fade-in var(--dur-base) ease-out;
+  animation: fade-in 240ms var(--ease-out);
 }
 
 .dialog.is-closing::backdrop {
-  animation: fade-out 200ms ease-in forwards;
+  animation: fade-out 160ms var(--ease-out) forwards;
 }
 
 .dialog__panel {
   position: relative;
   background: var(--panel);
   box-shadow: var(--shadow-lift);
-  animation: pop-in var(--dur-base) var(--ease-organic);
+  animation: pop-in 240ms var(--ease-out);
 }
 
 .dialog.is-closing .dialog__panel {
-  animation: pop-out 200ms ease-in forwards;
+  animation: pop-out 150ms var(--ease-out) forwards;
 }
 
 .dialog__close {
@@ -49,8 +49,8 @@ html.has-modal {
 
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
-@keyframes pop-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
-@keyframes pop-out { to { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+@keyframes pop-out { to { opacity: 0; transform: translateY(6px) scale(0.98); } }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @keyframes sheet-down { to { transform: translateY(100%); } }
 @keyframes sheet-left { from { transform: translateX(100%); } }
@@ -161,7 +161,7 @@ html.has-modal {
   overscroll-behavior: contain;
   padding: var(--space-6) var(--gutter) calc(var(--space-6) + env(safe-area-inset-bottom));
   border-radius: var(--radius-l) var(--radius-l) 0 0;
-  animation: sheet-up 380ms var(--ease-organic);
+  animation: sheet-up 420ms var(--ease-drawer);
 }
 
 .sheet .dialog__panel::before {
@@ -177,7 +177,7 @@ html.has-modal {
 }
 
 .sheet.is-closing .dialog__panel {
-  animation: sheet-down 220ms ease-in forwards;
+  animation: sheet-down 200ms var(--ease-out) forwards;
 }
 
 @media (min-width: 900px) {
@@ -288,7 +288,7 @@ html.has-modal {
 .tag {
   padding: 0.05rem 0.55rem;
   border-radius: 999px;
-  background: var(--lavender-soft);
+  background: var(--tint-soft);
   color: var(--accent-ink);
   font-size: 0.75rem;
   font-weight: 700;
@@ -319,7 +319,7 @@ html.has-modal {
   grid-column: 1 / -1;
   padding: var(--space-3);
   border-radius: var(--radius-s);
-  background: var(--lavender-soft);
+  background: var(--tint-soft);
 }
 
 .inline-confirm p,
@@ -345,8 +345,10 @@ html.has-modal {
   text-align: left;
 }
 
-.cluster-item__btn:hover {
-  background: var(--lavender-soft);
+@media (hover: hover) and (pointer: fine) {
+  .cluster-item__btn:hover {
+    background: var(--tint-soft);
+  }
 }
 
 .cluster-item__title {
@@ -460,7 +462,7 @@ textarea.composer__body {
 }
 
 .letter-dialog .dialog__close:focus-visible {
-  outline-color: var(--daisy-ink);
+  outline-color: var(--accent-ink);
 }
 
 .letter-dialog .letter-paper__actions .btn--ghost:focus-visible,
@@ -491,12 +493,20 @@ textarea.composer__body {
   background: var(--plum);
   color: var(--paper);
   box-shadow: var(--shadow-lift);
+  overflow: hidden;
   pointer-events: auto;
-  animation: pop-in var(--dur-base) var(--ease-organic);
+  transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out);
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(100%);
+  }
 }
 
 .toast.is-leaving {
-  animation: pop-out 200ms ease-in forwards;
+  pointer-events: none;
 }
 
 .toast--error {
@@ -586,8 +596,18 @@ textarea.composer__body {
 }
 
 .settings__who-row .btn[aria-pressed="true"] {
-  border-color: var(--daisy);
-  background: var(--lavender-soft);
+  border-color: var(--accent-ink);
+  background: var(--tint-soft);
   color: var(--plum);
   font-weight: 700;
+}
+
+/* Movimiento reducido: los diálogos solo se funden (van después de los keyframes de arriba). */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes pop-in { from { opacity: 0; } }
+  @keyframes pop-out { to { opacity: 0; } }
+  @keyframes sheet-up { from { opacity: 0; } }
+  @keyframes sheet-down { to { opacity: 0; } }
+  @keyframes sheet-left { from { opacity: 0; } }
+  @keyframes sheet-right { to { opacity: 0; } }
 }

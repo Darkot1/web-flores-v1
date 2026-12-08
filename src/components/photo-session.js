@@ -2,13 +2,15 @@
  * Sesión de fotos: un muro de fotos (polaroids) hecho de los recuerdos que
  * tienen foto. Subir fotos crea recuerdos, y cada uno florece en el jardín.
  */
+import { animate } from "motion";
 import { createDialog } from "./modal.js";
 import { showToast } from "./toast.js";
 import { PETAL_PALETTES } from "./daisy.js";
-import { formatLong } from "../lib/dates.js";
+import { formatLong, formatShort } from "../lib/dates.js";
 import { hashString } from "../lib/seed.js";
 import { photoDate, LEGACY_THUMB_W } from "../lib/photos.js";
 import { flowerColorFor } from "../garden/growth.js";
+import { prefersReducedMotion } from "../lib/motion.js";
 
 const h = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -267,6 +269,7 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
   let lastTap = 0;
   let lastTouchLike = 0;
   img.addEventListener("touchend", (e) => {
+    if (dragging) return; // fue un deslizamiento, no un toque
     const t = e.changedTouches[0];
     const now = Date.now();
     if (now - lastTap < 320) {
@@ -322,15 +325,104 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
     if (event.key === "ArrowLeft") show(index - 1);
     if (event.key === "ArrowRight") show(index + 1);
   });
-  // Deslizar en el móvil
-  let touchX = null;
-  frame.addEventListener("touchstart", (e) => (touchX = e.touches[0].clientX), { passive: true });
-  frame.addEventListener("touchend", (e) => {
-    if (touchX == null) return;
-    const dx = e.changedTouches[0].clientX - touchX;
-    touchX = null;
-    if (Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1));
+  /* Deslizar en el móvil: la foto sigue al dedo; un gesto rápido basta (velocidad > 0.11 px/ms). */
+  const SPRING = { type: "spring", duration: 0.45, bounce: 0.18 };
+  let touch = null;
+  let dragging = false;
+  frame.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length > 1) {
+        touch = null; // dos dedos: es zoom, no deslizar
+        return;
+      }
+      touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), dx: 0 };
+      dragging = false;
+    },
+    { passive: true },
+  );
+  frame.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!touch || e.touches.length > 1) return;
+      const dx = e.touches[0].clientX - touch.x;
+      const dy = e.touches[0].clientY - touch.y;
+      if (!dragging && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) dragging = true;
+      if (!dragging) return;
+      // Con una sola foto se puede tirar, pero cada vez cuesta más (fricción).
+      touch.dx = list.length > 1 ? dx : dx / (1 + Math.abs(dx) / 60);
+      img.style.transform = `translateX(${touch.dx}px)`;
+    },
+    { passive: true },
+  );
+  const endSwipe = () => {
+    if (!touch) return;
+    const { dx, t } = touch;
+    touch = null;
+    if (!dragging) return;
+    const velocity = Math.abs(dx) / Math.max(1, performance.now() - t);
+    const reduce = prefersReducedMotion();
+    if (list.length > 1 && (Math.abs(dx) > 80 || velocity > 0.11)) {
+      const dir = dx < 0 ? 1 : -1;
+      const width = frame.clientWidth || window.innerWidth;
+      const enter = () => {
+        show(index + dir);
+        if (reduce) img.style.transform = "";
+        else animate(img, { x: [dir * width * 0.35, 0], opacity: [0, 1] }, SPRING);
+      };
+      if (reduce) enter();
+      else animate(img, { x: [dx, -dir * width * 0.6], opacity: [1, 0] }, { duration: 0.16, ease: [0.23, 1, 0.32, 1] }).then(enter);
+    } else if (reduce) img.style.transform = "";
+    else animate(img, { x: [dx, 0] }, SPRING);
+    setTimeout(() => (dragging = false), 0);
+  };
+  frame.addEventListener("touchend", endSwipe);
+  frame.addEventListener("touchcancel", endSwipe);
+
+  /* La foto nace desde su polaroid (o la portada) y vuelve a ella al cerrar. */
+  let source = null;
+  let sourceId = null;
+  const sourceImg = () => (source && document.contains(source) ? source.querySelector("img") : null);
+  /** Transformación que lleva la foto grande a cubrir exactamente el rectángulo `from`. */
+  const morphFrame = (from, to) => {
+    const s = Math.max(from.width / to.width, from.height / to.height);
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const ix = Math.max(0, (to.width - from.width / s) / 2);
+    const iy = Math.max(0, (to.height - from.height / s) / 2);
+    return { transform: `translate(${dx}px, ${dy}px) scale(${s})`, clipPath: `inset(${iy}px ${ix}px ${iy}px ${ix}px round ${4 / s}px)` };
+  };
+  const visibleRect = (node) => {
+    const r = node?.getBoundingClientRect();
+    if (!r || !r.width || r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) return null;
+    return r;
+  };
+  const morphIn = () => {
+    const from = visibleRect(sourceImg());
+    const to = img.getBoundingClientRect();
+    if (!from || !to.width || prefersReducedMotion()) return;
+    view.dialog.classList.add("is-morphing");
+    const anim = img.animate([morphFrame(from, to), { transform: "none", clipPath: "inset(0px 0px 0px 0px round 10px)" }], {
+      duration: 420,
+      easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+    });
+    anim.finished.catch(() => {}).finally(() => view.dialog.classList.remove("is-morphing"));
+  };
+  view.setCloseAnimation(() => {
+    // Solo si sigue siendo la misma foto y su polaroid está a la vista.
+    const from = list[index]?.id === sourceId ? visibleRect(sourceImg()) : null;
+    if (!from) return null;
+    const to = img.getBoundingClientRect();
+    if (!to.width) return null;
+    return img.animate([{ transform: "none", clipPath: "inset(0px 0px 0px 0px round 10px)" }, morphFrame(from, to)], {
+      duration: 320,
+      easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+      fill: "forwards",
+    }).finished.then((a) => {
+      requestAnimationFrame(() => a.cancel());
+    });
   });
+
   flower.addEventListener("click", () => {
     const memory = list[index];
     view.close();
@@ -347,8 +439,13 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
       list = memories.filter((m) => m.photo);
       if (!list.length) return;
       show(Math.max(0, list.findIndex((m) => m.id === memoryId)));
+      source = opener instanceof Element ? opener : null;
+      sourceId = list[index].id;
+      img.style.transform = "";
+      img.style.opacity = "";
       view.open(opener);
       fit();
+      morphIn();
       setTimeout(() => (list.length > 1 ? next : edit).focus(), 30);
     },
   };
@@ -519,7 +616,7 @@ export const createPhotoSession = (root, { store, viewer, onRevealFlower }) => {
     const pin = h("span", "polaroid__tape");
     pin.style.setProperty("--tape", (PETAL_PALETTES[flowerColorFor(memory.id)] ?? PETAL_PALETTES.morada).petal);
     const caption = h("span", "polaroid__caption");
-    caption.append(h("span", "polaroid__title", memory.title), h("span", "polaroid__date", formatLong(memory.date)));
+    caption.append(h("span", "polaroid__title", memory.title), h("span", "polaroid__date", formatShort(memory.date)));
     btn.append(frame, pin, caption);
     btn.addEventListener("click", () => viewer.open(store.photoMemories(), memory.id, btn));
     const wrap = h("div", "polaroid-wrap");

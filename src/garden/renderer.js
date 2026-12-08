@@ -481,7 +481,7 @@ export const createGarden = (host, { store, onOpen, onPlantFirst, onChooseStart,
     // Viento: menos flores en móvil y aún menos si el jardín está muy poblado.
     const swayBudget = compact ? (laid.length > 90 ? 8 : 18) : laid.length > 200 ? 36 : 60;
     // En móvil el viewBox se encoge: el área de toque se agranda para seguir rondando 44px.
-    const hitW = compact ? 76 : 48;
+    const hitW = compact ? 76 : 58;
     const byNearest = [...laid].filter((i) => i.kind === "memory" || i.kind === "letter" || i.kind === "wild").sort((a, b) => b.y - a.y);
     const swaying = new Set(prefersReducedMotion() ? [] : byNearest.slice(0, swayBudget).map((i) => i.id));
 
@@ -647,6 +647,7 @@ export const createGarden = (host, { store, onOpen, onPlantFirst, onChooseStart,
     const openable = item.kind === "memory" || item.kind === "letter" || item.kind === "cluster" || item.kind === "bench";
     tipOpen.hidden = !(withOpen && openable);
     tipOpen.textContent = item.kind === "letter" ? "Leer carta" : item.kind === "cluster" ? "Ver recuerdos" : "Abrir recuerdo";
+    const wasHidden = tip.hidden;
     tip.hidden = false;
     tipItem = item;
     tipOpenItem = item;
@@ -657,7 +658,13 @@ export const createGarden = (host, { store, onOpen, onPlantFirst, onChooseStart,
     const tipWidth = tip.offsetWidth;
     const left = Math.min(Math.max(8, x - tipWidth / 2), hostRect.width - tipWidth - 8);
     const above = y - tip.offsetHeight - 10;
-    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(above < 4 ? r.bottom - hostRect.top + 10 : above)}px)`;
+    const below = above < 4;
+    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(below ? r.bottom - hostRect.top + 10 : above)}px)`;
+    // Nace desde la flor; si ya estaba abierto (pasando de flor en flor) cambia sin animar.
+    tip.style.transformOrigin = `${Math.round(x - left)}px ${below ? "0" : "100%"}`;
+    if (wasHidden && !prefersReducedMotion()) {
+      tip.animate([{ opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1 }], { duration: 150, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    }
   };
 
   const hideTip = () => {

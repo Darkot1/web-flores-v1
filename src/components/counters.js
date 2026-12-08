@@ -44,9 +44,11 @@ export const renderGardenCounters = (node, store) => {
   const today = store.today();
   const memories = store.memories().length;
   const letters = store.letters().length;
-  const parts = [];
-  if (start && start <= today) parts.push([gardenAgeDays(start, today), "día juntos", "días juntos"]);
-  parts.push([memories, "recuerdo", "recuerdos"], [letters, "carta", "cartas"]);
+  // Los días juntos ya están en la portada: aquí solo lo plantado.
+  const parts = [
+    [memories, "recuerdo", "recuerdos"],
+    [letters, "carta", "cartas"],
+  ];
 
   const list = document.createElement("ul");
   list.className = "soul-counters__list";

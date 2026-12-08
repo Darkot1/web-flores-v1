@@ -66,7 +66,11 @@ export const buildLetterPaper = (letter, authors, { preview = false } = {}) => {
   for (const para of letter.body ?? []) body.append(h("p", "", para));
   paper.append(body);
   const signature = h("p", "letter-paper__signature");
-  signature.append(h("span", "letter-paper__sign", letter.signature || ""), h("span", "letter-paper__from", authors[letter.from] ?? ""));
+  const from = authors[letter.from] ?? "";
+  const sign = (letter.signature || "").trim();
+  signature.append(h("span", "letter-paper__sign", sign));
+  // Si la firma ya es (o contiene) el nombre, no se repite debajo.
+  if (from && !sign.toLocaleLowerCase("es").includes(from.toLocaleLowerCase("es"))) signature.append(h("span", "letter-paper__from", from));
   paper.append(signature);
   return { paper, headingId };
 };
@@ -161,7 +165,7 @@ export const createLetters = (root, { store, onCompose }) => {
       const li = h("li", "pergola__item");
       const rng = createRng(letter.id);
       li.style.setProperty("--swing", `${rng.range(-3, 3).toFixed(1)}deg`);
-      li.style.setProperty("--string", `${Math.round(rng.range(19, 45))}px`);
+      li.style.setProperty("--string", `${Math.round(rng.range(26, 34))}px`);
       const unread = !store.isRead(letter.id);
       const btn = h("button", `envelope${unread ? " is-unread" : ""}`);
       btn.type = "button";

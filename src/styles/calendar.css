@@ -202,8 +202,10 @@
   transition: background-color var(--dur-quick), transform var(--dur-quick) var(--ease-organic), border-color var(--dur-quick);
 }
 
-.cal__day:hover {
-  background: color-mix(in srgb, var(--lavender) 30%, var(--card));
+@media (hover: hover) and (pointer: fine) {
+  .cal__day:hover {
+    background: var(--tint-soft);
+  }
 }
 
 .cal__day:active {
@@ -331,4 +333,28 @@
   .cal__row {
     gap: 2px;
   }
+}
+
+/* Leyenda de las marcas del mes */
+.calendar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.calendar__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.calendar__legend .cal__mark {
+  position: static;
+  box-shadow: none;
 }

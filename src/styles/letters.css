@@ -1,11 +1,11 @@
 /* ───────── Acto III · Atardecer y noche ───────── */
 .act--letters {
-  padding-top: 300px;
+  padding-top: 150px;
   padding-bottom: var(--space-8);
   color: var(--paper);
   background:
     radial-gradient(40% 12% at 50% 0%, rgb(242 193 78 / 0.25), transparent 70%),
-    linear-gradient(180deg, var(--bg-letters-top) 0, var(--bg-letters-mid) 50px, var(--bg-letters-mid2) 120px, #6e4a7e 180px, #4a2a5d 240px, #3e1f4f 320px, #2a1638 60%, #1d0f28 100%);
+    linear-gradient(180deg, var(--bg-letters-top) 0, var(--bg-letters-mid) 28px, var(--bg-letters-mid2) 64px, #6e4a7e 96px, #4a2a5d 126px, #3e1f4f 170px, #2a1638 60%, #1d0f28 100%);
 }
 
 .act--letters .eyebrow {
@@ -107,9 +107,14 @@
   transition: transform 900ms cubic-bezier(.3, 1.4, .5, 1);
 }
 
-.pergola__item:hover,
 .pergola__item:focus-within {
   transform: rotate(calc(var(--swing, 2deg) * -0.8));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pergola__item:hover {
+    transform: rotate(calc(var(--swing, 2deg) * -0.8));
+  }
 }
 
 /* Barra de filtros y botón de escribir, arriba del estante */
@@ -149,8 +154,10 @@
   font-weight: 600;
 }
 
-.letters-filter__btn:hover {
-  background: color-mix(in srgb, var(--paper) 12%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .letters-filter__btn:hover {
+    background: color-mix(in srgb, var(--paper) 12%, transparent);
+  }
 }
 
 .letters-filter__btn[aria-pressed="true"] {
@@ -189,9 +196,14 @@
   transition: transform var(--dur-base) var(--ease-organic);
 }
 
-.envelope:hover .envelope__art,
 .envelope:focus-visible .envelope__art {
   transform: scale(1.03);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .envelope:hover .envelope__art {
+    transform: scale(1.03);
+  }
 }
 
 .envelope__flower {
@@ -218,9 +230,14 @@
   box-shadow: 0 -1px 2px rgb(0 0 0 / 0.08);
 }
 
-.envelope:hover .envelope__flower,
 .envelope:focus-visible .envelope__flower {
   transform: rotate(4deg) translateY(-6px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .envelope:hover .envelope__flower {
+    transform: rotate(4deg) translateY(-6px);
+  }
 }
 
 .envelope {

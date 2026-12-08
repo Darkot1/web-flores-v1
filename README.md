@@ -63,6 +63,14 @@ recuerda en ese dispositivo (se cambia en Ajustes → "En este dispositivo soy")
 ("A los dos les encanta") y, si el otro da un corazón, aparece un aviso. Se guardan en la columna
 `likes` y se cambian con la función atómica `set_like`.
 
+**Portada viva:** la foto con más corazones (si empatan, la más reciente) aparece en la portada junto
+a la margarita; al tocarla se abre en grande. Si un día como hoy, en otro año, se guardó un recuerdo
+o una carta, aparece la tarjeta "Hace un año, hoy" (la lógica está en `src/lib/moments.js`).
+
+**Movimiento:** las animaciones con resorte usan [Motion](https://motion.dev) (`motion`). El visor
+nace desde la foto que se tocó y vuelve a ella al cerrar; en el móvil la foto sigue al dedo y un
+gesto rápido basta para pasar a la siguiente. Con "reducir movimiento" todo se funde sin desplazarse.
+
 **Sembrar en un sitio del jardín:** toca la tierra y elige "Sembrar un recuerdo aquí". El recuerdo crece justo en ese punto, que queda guardado. Lo que se siembra desde el calendario se coloca solo a lo largo del camino según su fecha.
 
 ## Guardado: modo local y modo compartido

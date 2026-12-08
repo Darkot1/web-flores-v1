@@ -43,6 +43,7 @@ export const createDialog = ({ className = "", labelledBy, describedBy, closeLab
   let opener = null;
   let reselect = null;
   let beforeClose = null;
+  let closeAnimation = null;
   const closeListeners = new Set();
 
   const finish = () => {
@@ -73,12 +74,27 @@ export const createDialog = ({ className = "", labelledBy, describedBy, closeLab
       return true;
     },
     close() {
-      if (!dialog.open) return;
-      if (prefersReducedMotion()) finish();
-      else {
-        dialog.classList.add("is-closing");
-        setTimeout(finish, 200);
+      if (!dialog.open || dialog.classList.contains("is-closing")) return;
+      if (prefersReducedMotion()) {
+        finish();
+        return;
       }
+      // Un cierre propio (p. ej. la foto que vuelve a su polaroid) si lo hay.
+      const custom = closeAnimation?.();
+      if (custom) {
+        dialog.classList.add("is-closing", "is-closing-custom");
+        custom.catch(() => {}).finally(() => {
+          dialog.classList.remove("is-closing-custom");
+          finish();
+        });
+        return;
+      }
+      dialog.classList.add("is-closing");
+      setTimeout(finish, 160);
+    },
+    /** fn() devuelve una promesa con su propia animación de cierre, o null para la normal. */
+    setCloseAnimation(fn) {
+      closeAnimation = fn;
     },
     setBeforeClose(fn) {
       beforeClose = fn;

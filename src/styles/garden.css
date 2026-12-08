@@ -92,13 +92,15 @@
   transition: fill var(--dur-quick);
 }
 
-.g-item[role="button"]:hover .g-hit {
-  fill: rgb(255 255 255 / 0.22);
+@media (hover: hover) and (pointer: fine) {
+  .g-item[role="button"]:hover .g-hit {
+    fill: rgb(255 255 255 / 0.22);
+  }
 }
 
 .g-item:focus-visible .g-hit {
   fill: rgb(255 255 255 / 0.4);
-  stroke: var(--daisy-ink);
+  stroke: var(--accent-ink);
 }
 
 .garden-view--night .g-item:focus-visible .g-hit {
@@ -350,9 +352,11 @@
   text-align: left;
 }
 
-.timeline__btn:hover {
-  background: color-mix(in srgb, var(--lavender) 22%, transparent);
-  border-color: var(--line);
+@media (hover: hover) and (pointer: fine) {
+  .timeline__btn:hover {
+    background: var(--tint);
+    border-color: var(--line);
+  }
 }
 
 .timeline__icon {
@@ -399,7 +403,7 @@
   display: grid;
   padding: var(--space-3);
   border-radius: var(--radius-s);
-  background: var(--lavender-soft);
+  background: var(--tint-soft);
 }
 
 .timeline__empty {
@@ -434,8 +438,10 @@
   color: var(--ink);
 }
 
-.garden-zoom__btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--lavender) 30%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .garden-zoom__btn:hover:not(:disabled) {
+    background: var(--tint);
+  }
 }
 
 .garden-zoom__btn:disabled {
@@ -561,7 +567,7 @@
   min-height: var(--tap);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--lavender) 18%, transparent);
+  background: var(--tint);
   font-family: var(--font-display);
   font-size: var(--step-2);
   color: var(--ink);

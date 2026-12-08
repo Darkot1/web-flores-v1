@@ -8,7 +8,6 @@ import { flowerColorFor } from "../garden/growth.js";
 import { paletteVars, symbolHref } from "../garden/symbols.js";
 import { createRng } from "../lib/seed.js";
 import { formatNumber } from "../lib/dates.js";
-import { gardenAgeDays } from "../garden/growth.js";
 
 const plural = (n, one, many) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
@@ -48,12 +47,8 @@ export const mountClosing = ({ scene, tally, store }) => {
     svg.append(big);
     scene.replaceChildren(svg);
 
-    const { start } = store.settings();
-    const parts = [];
-    const days = gardenAgeDays(start, store.today());
-    if (start && days > 0) parts.push(plural(days, "día", "días"));
-    parts.push(plural(memories.length, "recuerdo", "recuerdos"), plural(letters.length, "carta", "cartas"));
-    tally.textContent = parts.join(" · ");
+    // Sin repetir los días (están en la portada): lo que se plantó.
+    tally.textContent = [plural(memories.length, "recuerdo", "recuerdos"), plural(letters.length, "carta", "cartas")].join(" · ");
   };
 
   store.subscribe((event) => {

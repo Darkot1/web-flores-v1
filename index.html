@@ -57,6 +57,12 @@
       </nav>
 
       <div class="topbar__tools">
+        <button class="tool-btn settings-btn" type="button" data-open-settings aria-label="Ajustes del jardín">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="9" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
+          <span class="tool-btn__label">Ajustes</span>
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span class="visually-hidden" data-save-status></span>
+        </button>
         <button class="tool-btn" type="button" aria-pressed="false" data-theme-toggle>
           <svg class="icon tool-btn__moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
           <svg class="icon tool-btn__sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
@@ -74,13 +80,16 @@
       <!-- Acto I · La semilla -->
       <section id="inicio" class="act act--seed" aria-labelledby="hero-name">
         <div class="hero">
-          <div class="hero__stage" data-hero-stage></div>
+          <div class="hero__art" data-hero-art>
+            <div class="hero__stage" data-hero-stage></div>
+          </div>
           <div class="hero__copy">
             <p class="eyebrow hero__eyebrow" data-hero-eyebrow data-hero-reveal></p>
             <h1 id="hero-name" class="hero__name" data-hero-name data-hero-reveal></h1>
             <p class="hero__phrase" data-hero-phrase data-hero-reveal></p>
             <p class="hero__body" data-hero-body data-hero-reveal></p>
             <p class="hero__counter" data-hero-counter data-hero-reveal></p>
+            <div class="hero__moment" data-hero-moment hidden></div>
           </div>
           <button class="btn btn--quiet hero__skip" type="button" data-hero-skip hidden>Saltar animación</button>
         </div>
@@ -127,6 +136,7 @@
               </div>
             </header>
             <div class="cal" role="grid" aria-labelledby="calendar-title calendar-month" data-calendar-grid></div>
+            <ul class="calendar__legend" data-calendar-legend hidden></ul>
             <p class="calendar__hint">Toca un día para guardar un recuerdo.<span class="visually-hidden"> Con teclado: flechas para moverte, Enter para abrir.</span></p>
           </section>
 
@@ -144,19 +154,12 @@
           </section>
         </div>
 
-        <div class="soil-footer">
-          <p class="save-status" data-save-status></p>
-          <button class="btn btn--ghost" type="button" data-open-settings>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21c0-5 0-8 0-11M12 10c-3.5 0-6-2.5-6-6 3.5 0 6 2.5 6 6zm0 4c3 0 5-2 5-5-3 0-5 2-5 5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            Ajustes del jardín
-          </button>
-        </div>
       </section>
 
-      <!-- Sesión de fotos -->
+      <!-- Acto III · La luz (sesión de fotos) -->
       <section id="fotos" class="act act--photos" aria-labelledby="photos-title">
         <header class="act__header reveal">
-          <p class="eyebrow">Sesión de fotos</p>
+          <p class="eyebrow">Acto III · La luz</p>
           <h2 id="photos-title" class="act__title">Lo que vimos juntos</h2>
           <p class="act__lead">Cada foto es un recuerdo y florece en el jardín.</p>
         </header>
@@ -188,10 +191,10 @@
         </p>
       </section>
 
-      <!-- Acto III · Las cartas -->
+      <!-- Acto IV · Las cartas -->
       <section id="cartas" class="act act--letters on-dark" aria-labelledby="letters-title">
         <header class="act__header reveal">
-          <p class="eyebrow">Acto III · Las cartas</p>
+          <p class="eyebrow">Acto IV · Las cartas</p>
           <h2 id="letters-title" class="act__title" data-letters-title></h2>
           <p class="act__lead" data-letters-body></p>
         </header>
@@ -217,7 +220,7 @@
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
         </div>
-        <p class="letters-status" aria-live="polite" data-letters-status></p>
+        <p class="letters-status visually-hidden" aria-live="polite" data-letters-status></p>
 
         <section class="closing" aria-labelledby="closing-title">
           <div class="closing__scene" data-closing-scene aria-hidden="true"></div>

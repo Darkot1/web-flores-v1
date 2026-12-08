@@ -153,14 +153,24 @@
   transition: transform var(--dur-base) var(--ease-organic);
 }
 
-.polaroid-wrap:hover,
 .polaroid-wrap:focus-within {
   transform: rotate(0deg) translateY(-4px) scale(1.02);
 }
 
-.polaroid-wrap:hover .polaroid,
+@media (hover: hover) and (pointer: fine) {
+  .polaroid-wrap:hover {
+    transform: rotate(0deg) translateY(-4px) scale(1.02);
+  }
+}
+
 .polaroid:focus-visible {
   box-shadow: 0 2px 4px rgb(62 31 79 / 0.14), 0 22px 40px -16px rgb(62 31 79 / 0.5);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .polaroid-wrap:hover .polaroid {
+    box-shadow: 0 2px 4px rgb(62 31 79 / 0.14), 0 22px 40px -16px rgb(62 31 79 / 0.5);
+  }
 }
 
 /* Corazón de la polaroid: abajo a la derecha, junto al título. */
@@ -186,9 +196,11 @@
   height: 1.45rem;
 }
 
-.polaroid__like:hover {
-  color: #d9567a;
-  transform: scale(1.1);
+@media (hover: hover) and (pointer: fine) {
+  .polaroid__like:hover {
+    color: #d9567a;
+    transform: scale(1.1);
+  }
 }
 
 .polaroid__like.is-liked {
@@ -485,7 +497,7 @@
 }
 
 @keyframes heart-burst {
-  0% { opacity: 0; transform: scale(0.2); }
+  0% { opacity: 0; transform: scale(0.6); }
   25% { opacity: 1; transform: scale(1.15); }
   45% { transform: scale(0.95); }
   70% { opacity: 1; transform: scale(1); }
@@ -635,7 +647,7 @@
   height: 96px;
   border-radius: var(--radius-s);
   object-fit: cover;
-  background: var(--lavender-soft);
+  background: var(--tint-soft);
 }
 
 .photo-upload__fields {
@@ -731,9 +743,116 @@
   height: 88px;
   border-radius: var(--radius-s);
   object-fit: cover;
-  background: var(--lavender-soft);
+  background: var(--tint-soft);
 }
 
 .photo-field__preview[hidden] {
   display: none;
+}
+
+/*
+ * En pantallas anchas la sesión cabe en una sola pantalla: el título y el
+ * botón a la izquierda, el muro de 2 × 3 a la derecha.
+ */
+@media (min-width: 1100px) {
+  .act--photos {
+    display: grid;
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    grid-template-areas:
+      "head shelf"
+      "tools shelf"
+      ". hint";
+    align-content: center;
+    column-gap: clamp(2rem, 4vw, 4rem);
+    max-width: 1440px;
+    min-height: calc(100svh - 60px);
+    margin-inline: auto;
+    padding-block: var(--space-7);
+  }
+
+  .act--photos > .act__header {
+    grid-area: head;
+    align-self: end;
+    justify-items: start;
+    margin: 0 0 var(--space-5);
+    text-align: left;
+  }
+
+  .act--photos .act__title {
+    font-size: var(--step-3);
+  }
+
+  .act--photos > .photos-toolbar {
+    grid-area: tools;
+    align-self: start;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  .act--photos > .photo-shelf,
+  .act--photos > .photos-empty {
+    grid-area: shelf;
+    align-self: center;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  .act--photos > .photos-scroll-hint {
+    grid-area: hint;
+  }
+
+  /* Que las dos filas quepan a lo alto: el ancho del muro sale del alto disponible. */
+  .act--photos .photo-shelf {
+    max-width: min(100%, calc((100svh - 220px) * 1.25));
+    justify-self: center;
+  }
+}
+
+/*
+ * La foto nace desde la polaroid que se tocó y vuelve a ella al cerrar.
+ * Mientras vuela, el panel no recorta y lo demás se funde.
+ */
+.photo-view.is-morphing .dialog__panel,
+.photo-view.is-closing-custom .dialog__panel {
+  overflow: visible;
+  animation: none;
+}
+
+.photo-view.is-morphing .dialog__panel {
+  animation: panel-bg-in 380ms var(--ease-out) both;
+}
+
+.photo-view.is-morphing :is(.photo-view__caption, .photo-view__nav, .dialog__close) {
+  animation: fade-in 220ms var(--ease-out) 180ms both;
+}
+
+.photo-view.is-closing-custom .dialog__panel {
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+
+.photo-view.is-closing-custom :is(.photo-view__caption, .photo-view__nav, .photo-view__confirm, .dialog__close) {
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.photo-view.is-closing-custom::backdrop {
+  animation: fade-out 300ms var(--ease-out) forwards;
+}
+
+@keyframes panel-bg-in {
+  from {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+/* Deslizar entre fotos: el gesto horizontal es nuestro, el vertical del navegador. */
+.photo-view__img {
+  touch-action: pan-y pinch-zoom;
+  will-change: transform;
 }

@@ -128,7 +128,7 @@ p {
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--daisy-ink);
+  color: var(--accent-ink);
 }
 
 /* Botones */
@@ -159,8 +159,10 @@ p {
   color: var(--btn-fg);
 }
 
-.btn--primary:hover {
-  background: var(--btn-bg-hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn--primary:hover {
+    background: var(--btn-bg-hover);
+  }
 }
 
 .btn--ghost {
@@ -169,8 +171,10 @@ p {
   color: var(--ink);
 }
 
-.btn--ghost:hover {
-  background: color-mix(in srgb, var(--lavender) 30%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .btn--ghost:hover {
+    background: var(--tint);
+  }
 }
 
 .btn--danger {
@@ -185,7 +189,7 @@ p {
 
 .btn--quiet {
   background: transparent;
-  color: var(--daisy-ink);
+  color: var(--accent-ink);
   padding-inline: 0.6rem;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -196,8 +200,10 @@ p {
   color: var(--paper);
 }
 
-.on-dark .btn--ghost:hover {
-  background: color-mix(in srgb, var(--paper) 12%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .on-dark .btn--ghost:hover {
+    background: color-mix(in srgb, var(--paper) 12%, transparent);
+  }
 }
 
 .on-dark .btn--primary {
@@ -238,13 +244,15 @@ p {
   transition: border-color var(--dur-quick);
 }
 
-.field__input:hover {
-  border-color: color-mix(in srgb, var(--plum) 40%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .field__input:hover {
+    border-color: color-mix(in srgb, var(--plum) 40%, transparent);
+  }
 }
 
 .field__input:focus-visible {
   outline-offset: 1px;
-  border-color: var(--daisy-ink);
+  border-color: var(--accent-ink);
 }
 
 textarea.field__input {
@@ -302,7 +310,7 @@ textarea.field__input {
 
 .choice input:checked + span {
   border-color: var(--accent-ink);
-  background: var(--lavender-soft);
+  background: var(--tint-soft);
   box-shadow: inset 0 0 0 1px var(--accent-ink);
 }
 
@@ -332,15 +340,15 @@ textarea.field__input {
   accent-color: var(--accent-ink);
   height: 1.3rem;
   margin-top: 0.15rem;
-  accent-color: var(--daisy-ink);
+  accent-color: var(--accent-ink);
   flex: none;
 }
 
 /* Revelado al entrar */
 .reveal {
   opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 900ms var(--ease-organic), transform 900ms var(--ease-organic);
+  transform: translateY(14px);
+  transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out);
 }
 
 .reveal.is-visible {
@@ -348,8 +356,10 @@ textarea.field__input {
   transform: none;
 }
 
+/* Movimiento reducido: nada se desplaza ni gira, pero lo que aparece o se va
+   sigue fundiéndose (sin fundido todo llega a golpes). */
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.dialog__panel, .dialog, .toast),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
@@ -357,8 +367,18 @@ textarea.field__input {
     transition-duration: 0.01ms !important;
   }
 
-  .reveal {
-    opacity: 1;
-    transform: none;
+  .dialog::backdrop {
+    animation-duration: 200ms !important;
   }
+
+  .reveal {
+    transform: none;
+    transition: opacity 300ms ease !important;
+  }
+
+  .toast {
+    transition: opacity 200ms ease !important;
+    transform: none !important;
+  }
+
 }

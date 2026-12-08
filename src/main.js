@@ -35,6 +35,8 @@ import { showToast } from "./components/toast.js";
 import { mountClosing } from "./components/closing.js";
 import { createPhotoSession, createPhotoViewer } from "./components/photo-session.js";
 import { createLocalStorage } from "./lib/storage-local.js";
+import { mountHeroMoments } from "./components/hero-moments.js";
+import { mountNavIndicators } from "./components/nav-indicator.js";
 
 /**
  * Primera vez en el jardín compartido: si la nube está vacía y este
@@ -170,6 +172,7 @@ const BAD_KEY = "jardin:bad-code";
 const connectStorage = async (statusNode, code) => {
   const onStatus = (status) => {
     statusNode.dataset.status = status;
+    statusNode.closest(".settings-btn")?.setAttribute("data-status", status);
     statusNode.textContent =
       status === "offline" ? "Sin conexión: lo guardado espera aquí y se sincroniza al volver." : "Jardín compartido · sincronizado";
   };
@@ -256,6 +259,7 @@ const boot = async () => {
   setupMusic();
   setupNav();
   setupReveal();
+  mountNavIndicators();
 
   const statusNode = $("[data-save-status]");
   const storage = await connectStorage(statusNode, code);
@@ -380,6 +384,16 @@ const boot = async () => {
     },
   });
   createPhotoSession($("#fotos"), { store, viewer, onRevealFlower: revealFlower });
+  mountHeroMoments({
+    root: $("#inicio"),
+    store,
+    viewer,
+    onOpenDay: (date, opener) => {
+      calendar.showDate(date);
+      sheet.open(date, opener);
+    },
+    onOpenLetter: (id, opener) => letters.open(id, opener),
+  });
   letters = createLetters($("#cartas"), { store, onCompose: (button) => composer.open(button) });
 
   // Vista Jardín | Camino
