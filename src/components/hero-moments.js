@@ -1,11 +1,8 @@
 /**
- * Portada viva: la foto favorita (la de más corazones) junto a la margarita,
- * y la tarjeta "Hace un año, hoy" cuando hay algo vivido un día como hoy.
+ * Portada: la tarjeta "Hace un año, hoy" cuando hay algo vivido un día como hoy.
  */
-import { animate } from "motion";
 import { formatShort } from "../lib/dates.js";
-import { prefersReducedMotion } from "../lib/motion.js";
-import { pickFeatured, onThisDay, yearsAgoText } from "../lib/moments.js";
+import { onThisDay, yearsAgoText } from "../lib/moments.js";
 import { fillResponsive } from "./photo-session.js";
 
 const h = (tag, className, text) => {
@@ -15,69 +12,9 @@ const h = (tag, className, text) => {
   return node;
 };
 
-const HEART = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.3s-7.4-4.5-9.2-9C1.5 8 3.5 4.6 7 4.6c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.5 0 5.5 3.4 4.2 6.7-1.8 4.5-9.2 9-9.2 9z" fill="currentColor" /></svg>';
-
 export const mountHeroMoments = ({ root, store, viewer, onOpenDay, onOpenLetter }) => {
-  const art = root.querySelector("[data-hero-art]");
   const momentHost = root.querySelector("[data-hero-moment]");
-  let featuredId = null;
-  let photoNode = null;
   let momentKey = "";
-
-  const renderPhoto = () => {
-    const featured = pickFeatured(store.memories());
-    const id = featured?.id ?? null;
-    if (id === featuredId) {
-      if (featured && photoNode) paintHearts(featured);
-      return;
-    }
-    featuredId = id;
-    const old = photoNode;
-    photoNode = null;
-    if (old) {
-      if (prefersReducedMotion()) old.remove();
-      else animate(old, { opacity: 0, scale: 0.96 }, { duration: 0.18, ease: [0.23, 1, 0.32, 1] }).then(() => old.remove());
-    }
-    art.classList.toggle("has-photo", Boolean(featured));
-    if (!featured) return;
-
-    const btn = h("button", "hero-photo");
-    btn.type = "button";
-    btn.dataset.id = featured.id;
-    btn.setAttribute("aria-label", `${featured.title}, ${formatShort(featured.date)}. Ver en grande`);
-    const frame = h("span", "hero-photo__frame");
-    frame.dataset.photoFrame = "";
-    const img = h("img", "hero-photo__img");
-    img.alt = "";
-    img.decoding = "async";
-    img.fetchPriority = "high";
-    frame.append(img);
-    const caption = h("span", "hero-photo__caption");
-    const hearts = h("span", "hero-photo__hearts");
-    caption.append(h("span", "hero-photo__title", featured.title), hearts);
-    btn.append(frame, caption);
-    btn.addEventListener("click", () => viewer.open(store.photoMemories(), featured.id, btn));
-    art.prepend(btn);
-    photoNode = btn;
-    paintHearts(featured);
-
-    const show = () => {
-      if (prefersReducedMotion()) return;
-      // Llega como una foto que alguien deja sobre la mesa: un resorte suave.
-      animate(btn, { opacity: [0, 1], scale: [0.92, 1], rotate: [-6, 3] }, { type: "spring", duration: 0.7, bounce: 0.22 });
-    };
-    if (img.complete && img.naturalWidth) show();
-    else img.addEventListener("load", show, { once: true });
-    fillResponsive(img, store.photos, featured.photo, "(max-width: 899px) 62vw, 420px");
-  };
-
-  const paintHearts = (memory) => {
-    const hearts = photoNode?.querySelector(".hero-photo__hearts");
-    if (!hearts) return;
-    const n = (memory.likes ?? []).length;
-    hearts.innerHTML = n ? HEART.repeat(n) : "";
-    hearts.hidden = !n;
-  };
 
   const renderMoment = () => {
     const found = onThisDay(store.memories(), store.letters(), store.today());
@@ -126,7 +63,6 @@ export const mountHeroMoments = ({ root, store, viewer, onOpenDay, onOpenLetter 
   };
 
   store.subscribe((event) => {
-    if (["load", "memories", "likes"].includes(event.type)) renderPhoto();
     if (["load", "memories", "letters"].includes(event.type)) renderMoment();
   });
   // Pasada la medianoche cambia el "hoy".

@@ -401,14 +401,15 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
     const from = visibleRect(sourceImg());
     const to = img.getBoundingClientRect();
     if (!from || !to.width || prefersReducedMotion()) return;
+    // La clase se queda hasta cerrar: quitarla reiniciaría la animación del panel (el "salto").
     view.dialog.classList.add("is-morphing");
-    const anim = img.animate([morphFrame(from, to), { transform: "none", clipPath: "inset(0px 0px 0px 0px round 10px)" }], {
+    img.animate([morphFrame(from, to), { transform: "none", clipPath: "inset(0px 0px 0px 0px round 10px)" }], {
       duration: 420,
       easing: "cubic-bezier(0.32, 0.72, 0, 1)",
     });
-    anim.finished.catch(() => {}).finally(() => view.dialog.classList.remove("is-morphing"));
   };
   view.setCloseAnimation(() => {
+    view.dialog.classList.remove("is-morphing");
     // Solo si sigue siendo la misma foto y su polaroid está a la vista.
     const from = list[index]?.id === sourceId ? visibleRect(sourceImg()) : null;
     if (!from) return null;
@@ -443,6 +444,7 @@ export const createPhotoViewer = ({ store, onRevealFlower, onEdit }) => {
       sourceId = list[index].id;
       img.style.transform = "";
       img.style.opacity = "";
+      view.dialog.classList.remove("is-morphing");
       view.open(opener);
       fit();
       morphIn();

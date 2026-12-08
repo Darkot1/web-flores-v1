@@ -3,6 +3,41 @@
  */
 import { formatLong, formatNumber, formatDuration } from "../lib/dates.js";
 import { gardenAgeDays, nextMilestone } from "../garden/growth.js";
+import { animate } from "motion";
+import { prefersReducedMotion } from "../lib/motion.js";
+
+// Los días cuentan hacia arriba una sola vez, al llegar; si la portada se
+// repinta mientras cuentan, el número nuevo sigue la misma cuenta.
+let counted = false;
+let counting = null;
+const countUp = (node, days) => {
+  if (counting && counting.days === days) {
+    counting.node = node;
+    node.textContent = formatNumber(counting.value);
+    return;
+  }
+  if (counted || prefersReducedMotion() || days < 2) {
+    counted = true;
+    return;
+  }
+  counted = true;
+  const intro = document.querySelector(".is-intro");
+  counting = { node, days, value: 0 };
+  node.textContent = formatNumber(0);
+  animate(0, days, {
+    duration: 1.6,
+    delay: intro ? 2.5 : 0.2,
+    ease: [0.23, 1, 0.32, 1],
+    onUpdate: (v) => {
+      counting.value = Math.round(v);
+      counting.node.textContent = formatNumber(counting.value);
+    },
+    onComplete: () => {
+      counting.node.textContent = formatNumber(days);
+      counting = null;
+    },
+  });
+};
 
 const plural = (n, one, many) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
@@ -31,6 +66,7 @@ export const renderHeroCounter = (node, store, { onChooseStart, notStartedText }
   const number = document.createElement("strong");
   number.className = "hero__days";
   number.textContent = formatNumber(days);
+  countUp(number, days);
   const label = document.createElement("span");
   label.textContent = days === 1 ? " día juntos" : " días juntos";
   const since = document.createElement("small");

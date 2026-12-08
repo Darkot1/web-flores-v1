@@ -268,19 +268,21 @@ export const createLetters = (root, { store, onCompose }) => {
       paper.focus?.();
       return;
     }
-    seal.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(1.25)", opacity: 0 }], { duration: 380, delay: 150, fill: "forwards", easing: "ease-in" });
-    flap.animate([{ transform: "rotateX(0deg)" }, { transform: "rotateX(180deg)" }], { duration: 650, delay: 300, fill: "forwards", easing: "cubic-bezier(.5,0,.3,1)" });
-    envelope.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(60px) scale(.9)", opacity: 0 }], { duration: 600, delay: 1000, fill: "forwards", easing: "ease-in" });
+    // Coreografía: el lacre salta, la solapa se abre, el sobre se va hacia
+    // abajo y desaparece; solo entonces sube la carta. Nunca se ven los dos.
+    const OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+    seal.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(1.3)", opacity: 0 }], { duration: 240, delay: 80, fill: "forwards", easing: OUT });
+    flap.animate([{ transform: "rotateX(0deg)" }, { transform: "rotateX(180deg)" }], { duration: 480, delay: 160, fill: "forwards", easing: "cubic-bezier(0.77, 0, 0.175, 1)" });
+    envelope.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(48px) scale(.94)", opacity: 0 }], { duration: 300, delay: 620, fill: "forwards", easing: OUT });
     paper.animate(
       [
-        { transform: "translateY(90px) scale(.82)", opacity: 0 },
-        { transform: "translateY(-12px) scale(.98)", opacity: 1, offset: 0.7 },
+        { transform: "translateY(36px) scale(.96)", opacity: 0 },
         { transform: "none", opacity: 1 },
       ],
-      { duration: 900, delay: 850, fill: "backwards", easing: "cubic-bezier(.22,.8,.3,1)" },
+      { duration: 520, delay: 900, fill: "backwards", easing: OUT },
     );
     petalRain(rain, letter.id, letter.flower?.rain ?? "mezcla");
-    setTimeout(() => envelope.remove(), 1700);
+    setTimeout(() => envelope.remove(), 940);
   };
 
   composeBtn?.addEventListener("click", () => onCompose(composeBtn));

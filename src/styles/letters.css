@@ -1,12 +1,42 @@
 /* ───────── Acto III · Atardecer y noche ───────── */
+/* La noche entra con una colina de borde limpio, sin degradados difusos:
+   el mismo lenguaje de siluetas planas que el jardín. */
 .act--letters {
-  padding-top: 150px;
+  --night-top: #3e1f4f;
+  padding-top: var(--space-7);
   padding-bottom: var(--space-8);
   color: var(--paper);
-  background:
-    radial-gradient(40% 12% at 50% 0%, rgb(242 193 78 / 0.25), transparent 70%),
-    linear-gradient(180deg, var(--bg-letters-top) 0, var(--bg-letters-mid) 28px, var(--bg-letters-mid2) 64px, #6e4a7e 96px, #4a2a5d 126px, #3e1f4f 170px, #2a1638 60%, #1d0f28 100%);
+  background: linear-gradient(180deg, var(--night-top) 0, #2a1638 55%, #1d0f28 100%);
 }
+
+.act--letters::before {
+  content: "";
+  position: absolute;
+  --hill: clamp(30px, 4vw, 56px);
+  inset: calc(1px - var(--hill)) 0 auto;
+  height: var(--hill);
+  background: var(--night-top);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 56' preserveAspectRatio='none'%3E%3Cpath d='M0 56V34C120 14 240 6 380 16s250 34 400 30 280-38 420-40 180 12 240 20v-4 0 0V56z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 56' preserveAspectRatio='none'%3E%3Cpath d='M0 56V34C120 14 240 6 380 16s250 34 400 30 280-38 420-40 180 12 240 20v-4 0 0V56z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* Unas estrellas nítidas, sin halo. */
+.act--letters::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 220px;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 30%, rgb(255 241 196 / 0.9) 99%, transparent),
+    radial-gradient(1px 1px at 27% 62%, rgb(255 241 196 / 0.7) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 46% 18%, rgb(255 241 196 / 0.8) 99%, transparent),
+    radial-gradient(1px 1px at 63% 48%, rgb(255 241 196 / 0.7) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 81% 26%, rgb(255 241 196 / 0.9) 99%, transparent),
+    radial-gradient(1px 1px at 92% 70%, rgb(255 241 196 / 0.6) 99%, transparent);
+  pointer-events: none;
+}
+
 
 .act--letters .eyebrow {
   color: var(--lavender);

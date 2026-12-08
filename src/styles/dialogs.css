@@ -595,10 +595,17 @@ textarea.composer__body {
   gap: var(--space-2);
 }
 
+/* Seleccionado = el mismo botón sólido del resto de la página, con su ✓. */
 .settings__who-row .btn[aria-pressed="true"] {
-  border-color: var(--accent-ink);
-  background: var(--tint-soft);
-  color: var(--plum);
+  border-color: var(--btn-bg);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-weight: 700;
+}
+
+.settings__who-row .btn[aria-pressed="true"]::before {
+  content: "✓";
+  margin-right: 0.35em;
   font-weight: 700;
 }
 

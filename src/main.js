@@ -37,6 +37,10 @@ import { createPhotoSession, createPhotoViewer } from "./components/photo-sessio
 import { createLocalStorage } from "./lib/storage-local.js";
 import { mountHeroMoments } from "./components/hero-moments.js";
 import { mountNavIndicators } from "./components/nav-indicator.js";
+import { watchFormFields } from "./lib/form-fields.js";
+
+// Todo campo creado después tendrá name/id (consola sin "issues" de formularios).
+watchFormFields();
 
 /**
  * Primera vez en el jardín compartido: si la nube está vacía y este

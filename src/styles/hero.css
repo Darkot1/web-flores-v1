@@ -525,105 +525,11 @@ body.is-locked .settings-btn {
   display: none;
 }
 
-/* ───────── Portada: la foto favorita junto a la margarita ───────── */
+/* ───────── Portada: la margarita ───────── */
 .hero__art {
   position: relative;
   display: grid;
   place-items: center;
-}
-
-.hero__art.has-photo {
-  width: min(66vw, 300px);
-  padding-bottom: 8%;
-}
-
-.hero__art.has-photo .hero__stage {
-  position: absolute;
-  left: -16%;
-  bottom: -6%;
-  z-index: 2;
-  width: 48%;
-  filter: drop-shadow(0 10px 14px rgb(62 31 79 / 0.18));
-}
-
-.hero__art.has-photo .hero__stage::before {
-  display: none;
-}
-
-/* El título de la foto empieza donde termina la margarita. */
-.hero__art.has-photo .hero-photo__caption {
-  padding-left: 30%;
-}
-
-.hero-photo {
-  position: relative;
-  display: grid;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.6rem 0.6rem 0.75rem;
-  border: 0;
-  border-radius: 4px;
-  background: #fffdf8;
-  box-shadow: 0 1px 2px rgb(62 31 79 / 0.12), 0 24px 48px -22px rgb(62 31 79 / 0.55);
-  color: var(--plum);
-  text-align: left;
-  cursor: zoom-in;
-  rotate: 3deg;
-  transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
-}
-
-.hero-photo:active {
-  transform: scale(0.98);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .hero-photo:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 1px 2px rgb(62 31 79 / 0.12), 0 30px 56px -22px rgb(62 31 79 / 0.6);
-  }
-}
-
-.hero-photo__frame {
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 4 / 5;
-  background: var(--paper-warm);
-}
-
-.hero-photo__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.hero-photo__caption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
-  padding-inline: 0.2rem 0.1rem;
-}
-
-.hero-photo__title {
-  overflow: hidden;
-  font-family: var(--font-hand);
-  font-size: 1.35rem;
-  line-height: 1.1;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.hero-photo__hearts {
-  display: inline-flex;
-  flex: none;
-  gap: 1px;
-  color: #e0587f;
-}
-
-.hero-photo__hearts .icon {
-  width: 1rem;
-  height: 1rem;
 }
 
 /* ───────── "Hace un año, hoy" ───────── */
@@ -730,17 +636,7 @@ body.is-locked .settings-btn {
   }
 
   .hero__stage {
-    width: min(42vw, 210px);
-  }
-
-  .hero__art.has-photo {
-    width: min(44vw, 220px);
-    padding-bottom: 4%;
-  }
-
-  .hero__art.has-photo .hero__stage {
-    width: 52%;
-    left: -26%;
+    width: min(52vw, 240px);
   }
 
   .act--seed {
@@ -773,12 +669,29 @@ body.is-locked .settings-btn {
     order: 2;
     justify-self: center;
   }
+}
 
-  .hero__art.has-photo {
-    width: min(30vw, 400px);
-  }
+/* La margarita viva: se inclina hacia el cursor y se mece al tocarla. */
+.hero__stage {
+  transform-origin: 50% 100%;
+}
 
-  .hero__art.has-photo .hero__stage {
-    width: 50%;
+.hero-daisy {
+  transform-origin: 50% 98%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hero-fx {
+  pointer-events: none;
+}
+
+.hero__days {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-daisy {
+    cursor: default;
   }
 }
