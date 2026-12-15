@@ -7,7 +7,6 @@ import { config } from "../config.js";
 import { initialLetters } from "../data/letters.js";
 import { createId } from "./seed.js";
 import { isDateKey, todayKey } from "./dates.js";
-import { currentEndpoint } from "./push.js";
 import { createPhotoService } from "./photos.js";
 
 /** Una foto válida guardada en un recuerdo. */
@@ -44,14 +43,6 @@ export const createStore = (storage) => {
   const photoTimers = new Map();
 
   const emit = (event) => listeners.forEach((fn) => fn(event, api));
-
-  // Avisar al otro (solo en el jardín compartido). Nunca bloquea ni lanza.
-  const notifyOther = (type, items) => {
-    if (!storage.push) return;
-    currentEndpoint()
-      .then((except) => storage.push.notify(type, items, { from: api.me(), except }))
-      .catch(() => {});
-  };
 
   const settings = () => {
     const s = state.settings;
@@ -177,7 +168,6 @@ export const createStore = (storage) => {
       memory.likes = [...likes].sort();
       emit({ type: "likes", id });
       await guard(() => storage.setLike(id, who, liked));
-      if (liked) notifyOther("like", [{ title: memory.title }]);
       return liked;
     },
 
@@ -200,7 +190,6 @@ export const createStore = (storage) => {
       // Foto cambiada o quitada: la vieja ya no hace falta.
       if (existing?.photo && existing.photo.path !== memory.photo?.path) photos.remove(existing.photo);
       emit({ type: "memories", freshId: existing ? null : memory.id, changedId: memory.id });
-      if (!existing) notifyOther("memory", [{ title: memory.title }]);
       return memory;
     },
 
@@ -240,7 +229,6 @@ export const createStore = (storage) => {
       state.userLetters = [...state.userLetters, letter];
       state.read.add(letter.id);
       emit({ type: "letters", freshId: letter.id });
-      notifyOther("letter", [{ title: letter.title, openAt: letter.openAt }]);
       return letter;
     },
 
@@ -266,8 +254,6 @@ export const createStore = (storage) => {
       emit({ type: "settings" });
     },
 
-    /** Avisos push (solo jardín compartido). */
-    push: storage.push ?? null,
     exportData: storage.exportData?.bind(storage),
     changeCode: storage.changeCode?.bind(storage),
     importData: storage.importData

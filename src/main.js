@@ -39,12 +39,11 @@ import { mountHeroMoments } from "./components/hero-moments.js";
 import { mountCelebration } from "./components/celebration.js";
 import { mountNavIndicators } from "./components/nav-indicator.js";
 import { watchFormFields } from "./lib/form-fields.js";
-import { registerServiceWorker } from "./lib/push.js";
 
 // Todo campo creado después tendrá name/id (consola sin "issues" de formularios).
 watchFormFields();
-// Service worker solo para los avisos (sin caché).
-registerServiceWorker();
+// Los avisos push se quitaron: desinstala el service worker que quedó en los dispositivos que los activaron.
+navigator.serviceWorker?.getRegistrations().then((list) => list.forEach((r) => r.unregister())).catch(() => {});
 
 /**
  * Primera vez en el jardín compartido: si la nube está vacía y este
